@@ -10,7 +10,6 @@ Guarantees enforced here:
 
 from __future__ import annotations
 
-import ast
 import json
 import re
 from collections.abc import Callable
@@ -26,6 +25,7 @@ from repoguardian.ai.schemas import DISCLAIMER
 from repoguardian.core.config import Settings
 from repoguardian.core.errors import AIUnavailable, Conflict, InvalidRequest, NotFound, PatchInvalid
 from repoguardian.core.util import new_id, utcnow_iso
+from repoguardian.parsing import check_syntax
 from repoguardian.patching import (
     read_excerpt,
     read_source_text,
@@ -314,22 +314,18 @@ class ReviewService:
     # -- test suggestions -----------------------------------------------------
 
     @staticmethod
-    def _test_view(row: dict[str, Any]) -> dict[str, Any]:
-        try:
-            ast.parse(row["test_code"])
-            syntax_valid = True
-        except (SyntaxError, ValueError, RecursionError, MemoryError):
-            syntax_valid = False
-        return {**row, "syntax_valid": syntax_valid, "label": TEST_LABEL}
+    def _test_views(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        checked = check_syntax([row["test_code"] for row in rows], max_file_bytes=MAX_TEST_CODE_CHARS * 4)
+        return [{**row, "syntax_valid": res["ok"], "label": TEST_LABEL} for row, res in zip(rows, checked, strict=True)]
 
     def get_test_suggestion(self, suggestion_id: str) -> dict[str, Any]:
         row = self.store.get_test_suggestion(suggestion_id)
         if row is None:
             raise NotFound("test_suggestion_not_found", "Test suggestion not found.")
-        return self._test_view(row)
+        return self._test_views([row])[0]
 
     def list_test_suggestions(self, **filters: Any) -> list[dict[str, Any]]:
-        return [self._test_view(r) for r in self.store.list_test_suggestions(**filters)]
+        return self._test_views(self.store.list_test_suggestions(**filters))
 
     def update_test_suggestion(self, suggestion_id: str, test_code: str) -> dict[str, Any]:
         if not test_code.strip() or len(test_code) > MAX_TEST_CODE_CHARS or "\x00" in test_code:

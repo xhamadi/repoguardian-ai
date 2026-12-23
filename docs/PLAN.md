@@ -28,16 +28,20 @@ Done when: `setup.ps1` followed by `run-tests.ps1` passes on Windows with only t
 
 ## Phase 2: Tests that prove the claims
 
-- [ ] One regression test for every High and Medium finding. Phase 1 added tests for the code findings (H1 to H3, M1, M2,
+- [x] One regression test for every High and Medium finding. Phase 1 added tests for the code findings (H1 to H3, M1, M2,
       M4, L1 to L4, parts of M3); M7 is only covered by running the script with `-E2E`.
-- [ ] A "hostile repository" test set: hidden folders, `.gitignore`, `.bandit`, suppression comments, deep nesting,
+      They were also run against the old code, where they fail.
+- [x] A "hostile repository" test set: hidden folders, `.gitignore`, `.bandit`, suppression comments, deep nesting,
       files that write a marker if they are ever executed.
 - [x] Apply exported patches with real `git apply` (LF, CRLF, form feed, U+2028, BOM, no final newline). Done in phase 1.
-- [ ] Browser checks for the new "not analysed" warning, AI progress and model suggestions.
-- [ ] Fix the browser check that expects Bandit to be missing; let it accept an installed Chrome.
-- [ ] Measure coverage with `pytest-cov` and publish the real number.
-- [ ] Measure AI quality: about 20 findings with known correct explanations, results published whatever they are.
-      Needs a decision on the model: `qwen2.5-coder:1.5b` is roughly a 1 GB download, the installed `llama3` needs none.
+- [x] Browser checks for the new "not analysed" warning, AI progress and model suggestions.
+- [x] Fix the browser check that expects Bandit to be missing; let it accept an installed Chrome.
+- [x] Measure coverage with `pytest-cov` and publish the real number.
+- [x] Measure AI quality: about 20 findings with known correct explanations, results published whatever they are.
+      Done with the installed `llama3`, see [evaluation/README.md](../evaluation/README.md). The default model
+      `qwen2.5-coder:1.5b` (roughly a 1 GB download) has not been evaluated.
+
+Results: "Status after phase 2" in [REVIEW.md](REVIEW.md).
 
 ## Phase 3: Clean up for publication
 
@@ -48,6 +52,7 @@ Done when: `setup.ps1` followed by `run-tests.ps1` passes on Windows with only t
 - [ ] M6: write a short, honest statement on how AI tools were used, and check each university's rules on it.
 - [ ] L6: use Hammad Hassan in `LICENSE` and the installer, if that is the wish.
 - [ ] L5: pin tested versions in a lock file and run `pip-audit`.
+- [ ] Have a person check the grades in [evaluation/README.md](../evaluation/README.md); they were given by an AI assistant.
 
 ## Phase 4: GitHub Actions CI
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts two throw-away servers (one with the test-only stub model, one with AI unavailable), runs the browser
-# checks, then stops the servers. Requires: python deps installed, `npm i playwright`, a Chromium for Playwright.
+# checks, then stops the servers. Requires: python deps installed, `npm i playwright`, a Chromium for Playwright, Chrome or Edge.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 WORK="$(mktemp -d)"

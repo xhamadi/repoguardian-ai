@@ -3,10 +3,11 @@
   Runs RepoGuardian's own checks: lint (ruff) and the backend test suite (pytest).
 .DESCRIPTION
   Add -E2E to also run the browser end-to-end checks. That needs Node.js 18+ and Playwright, which this script does
-  NOT install for you:   npm install --no-save playwright ; npx playwright install chromium
+  NOT install for you:   npm install --no-save playwright
+  An installed Chrome or Edge is used if Playwright's own Chromium is missing, so no browser download is needed.
   The tests never execute imported repository code. The AI tests use a test-only stub server, not a real model.
   Exit code is non-zero if any check fails.
-  STATUS: written on Linux and NOT yet run on Windows.
+  STATUS: run on Windows 11.
 #>
 [CmdletBinding()]
 param([switch]$E2E)

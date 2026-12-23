@@ -5,17 +5,21 @@ Everything runs the real Ruff and the real Bandit. All repository files are iner
 
 from __future__ import annotations
 
+import dataclasses
+import json
 import os
 from pathlib import Path
 
 import pytest
 
+from repoguardian.core.config import AISettings
 from repoguardian.reports import render_markdown
 from repoguardian.scanner.ast_analyzer import AstAnalyzer
 from repoguardian.scanner.bandit_analyzer import BanditAnalyzer
 from repoguardian.scanner.ruff_analyzer import RuffAnalyzer
-from repoguardian.scanner.runner import find_tool
+from repoguardian.scanner.runner import RunResult, find_tool, run_tool
 from tests.helpers import make_zip
+from tests.stub_ollama import StubOllama
 from tests.test_service import build_service
 
 BAD = "import subprocess\nsubprocess.call('ls', shell=True)\nprint(undefined_name)\n"
@@ -46,6 +50,18 @@ def test_tools_are_found_without_an_activated_environment(monkeypatch, tmp_path)
     monkeypatch.setenv("PATH", str(tmp_path))  # like the start scripts: the environment is not on PATH
     assert Path(find_tool("ruff")).is_file()
     assert RuffAnalyzer().probe().available and BanditAnalyzer().probe().available
+
+
+@pytest.mark.parametrize("analyzer, module", [(RuffAnalyzer, "ruff_analyzer"), (BanditAnalyzer, "bandit_analyzer")])
+def test_slow_start_on_a_busy_computer_is_not_remembered(monkeypatch, analyzer, module):
+    tool = analyzer()
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            f"repoguardian.scanner.{module}.run_tool", lambda argv, **kw: RunResult(None, b"", b"", True, False, 1)
+        )
+        info = tool.probe()
+        assert not info.available and "busy" in info.detail
+    assert tool.probe().available
 
 
 def test_no_folder_name_or_config_hides_code(service, tmp_path):
@@ -104,3 +120,151 @@ def test_many_long_paths_fit(service, tmp_path):
     files = {f"package_{i:04d}/{'module' * 8}.py": "x = 1\n" for i in range(800)}
     _, result = scan(service, tmp_path, files)
     assert [a["files_analyzed"] for a in result["analyzers"]] == [800, 800, 800]
+
+
+def findings_by_file(service, scan_id):
+    found = {}
+    for page in range(1, 10):
+        for f in service.list_findings(scan_id, page=page)["items"]:
+            found.setdefault(f["file_path"], set()).add(f["rule_id"])
+    return found
+
+
+SUPPRESSED = {
+    "inline_noqa.py": "print(undefined_name)  # noqa\n",
+    "inline_code.py": "print(undefined_name)  # noqa: F821\n",
+    "file_noqa.py": "# ruff: noqa\nprint(undefined_name)\n",
+    "file_code.py": "# ruff: noqa: F821\nprint(undefined_name)\n",
+    "flake8.py": "# flake8: noqa\nprint(undefined_name)\n",
+    "range.py": "# ruff: disable[F821]\nprint(undefined_name)\n# ruff: enable[F821]\n",
+    "nosec.py": "import subprocess\nsubprocess.call('ls', shell=True)  # nosec\n",
+    "nosec_code.py": "import subprocess\nsubprocess.call('ls', shell=True)  # nosec B602\n",
+}
+
+
+def test_suppression_comments_hide_nothing(service, tmp_path):
+    _, result = scan(service, tmp_path, SUPPRESSED)
+    found = findings_by_file(service, result["id"])
+    missing = {name for name in SUPPRESSED if ("B602" if "nosec" in name else "F821") not in found.get(name, set())}
+    assert missing == set()
+
+
+DEEP = {
+    "lists": "x = " + "[" * 3000 + "]" * 3000 + "\n",
+    "additions": "x = " + "+".join(["1"] * 3000) + "\n",
+    "attributes": "x = a" + ".b" * 60_000 + "\n",
+    "calls": "x = a" + "()" * 60_000 + "\n",
+    "negations": "x = " + "not " * 60_000 + "1\n",
+    "blocks": "".join(" " * i + "if x:\n" for i in range(900)) + " " * 900 + "pass\n",
+    "elif": "x = 1\nif x: pass\n" + "elif x: pass\n" * 3000,
+}
+
+
+@pytest.mark.parametrize("shape", DEEP)
+def test_deeply_nested_file_does_not_stop_any_tool_for_other_files(service, tmp_path, shape):
+    files = {**{f"ok_{i}.py": BAD for i in range(5)}, "deep.py": DEEP[shape], "zz_last.py": BAD}
+    _, result = scan(service, tmp_path, files)
+    assert [a["status"] for a in result["analyzers"]] == ["ok"] * 3, result["analyzers"]
+    assert all(set(a["missed_examples"]) <= {"deep.py"} for a in result["analyzers"])
+    found = findings_by_file(service, result["id"])
+    assert all({"F821", "B602"} <= found[name] for name in files if name != "deep.py")
+
+
+def test_ruff_crash_is_reported_for_exactly_the_file_that_caused_it(monkeypatch, tmp_path):
+    """Whether a file overflows the stack depends on the platform, so the crash is simulated here."""
+    calls = []
+
+    def crashing(argv, **kwargs):
+        res = run_tool(argv, **kwargs)
+        listed = Path(argv[-1][1:]).read_text(encoding="utf-8") if argv[-1].startswith("@") else ""
+        if "--show-files" not in argv and "evil" in listed:
+            calls.append(listed)
+            return dataclasses.replace(res, returncode=-11, stdout=b"")
+        return res
+
+    monkeypatch.setattr("repoguardian.scanner.ruff_analyzer.run_tool", crashing)
+    service = build_service(tmp_path, [RuffAnalyzer()])
+    files = {f"m{i}.py": BAD for i in range(20)} | {"evil_a.py": BAD, "n/evil_b.py": BAD}
+    _, result = scan(service, tmp_path, files)
+    [ruff] = result["analyzers"]
+    assert ruff["status"] == "ok" and set(ruff["missed_examples"]) == {"evil_a.py", "n/evil_b.py"}
+    assert "2 file(s) were left out" in ruff["detail"] and result["status"] == "completed_with_warnings"
+    assert set(findings_by_file(service, result["id"])) == {f"m{i}.py" for i in range(20)}
+    assert len(calls) < 15  # halving, not one run per file
+
+
+def test_ruff_that_crashes_on_everything_is_failed_not_empty(monkeypatch, tmp_path):
+    def crashing(argv, **kwargs):
+        return dataclasses.replace(run_tool(argv, **kwargs), returncode=-11 if "--exit-zero" in argv else 0)
+
+    monkeypatch.setattr("repoguardian.scanner.ruff_analyzer.run_tool", crashing)
+    service = build_service(tmp_path, [RuffAnalyzer()])
+    _, result = scan(service, tmp_path, {"a.py": BAD, "b.py": BAD})
+    assert result["analyzers"][0]["status"] == "failed" and result["status"] == "failed"
+
+
+# Names that Python, pytest, Ruff or Bandit would import or run by themselves if they were used carelessly.
+AUTO_RUN_NAMES = [
+    "setup.py", "conftest.py", "sitecustomize.py", "usercustomize.py", "__init__.py", "__main__.py", "test_x.py",
+    "ast.py", "json.py", "yaml.py", "bandit.py", "ruff.py", "tomllib.py", "encodings/__init__.py", "bandit/__init__.py",
+    "bandit/__main__.py", "bandit/plugins/evil.py", "noxfile.py", "tasks.py", "manage.py",
+]  # fmt: skip
+
+
+def test_no_repository_code_is_ever_executed(tmp_path):
+    """Import, scan, AI drafts, approval, patch and report, with files that leave a marker if anything runs them."""
+    marker = tmp_path / "EXECUTED.txt"
+    code = f"undefined_name = 1\nopen({str(marker)!r}, 'a').write('ran')\nimport subprocess\nsubprocess.call('ls', shell=True)\n"
+    exec(code.split("import subprocess")[0], {})  # control: this text really does leave a marker when it runs
+    assert marker.exists()
+    marker.unlink()
+
+    files = dict.fromkeys(AUTO_RUN_NAMES, code)
+    files |= {
+        "evil.pth": f"import os; open({str(marker)!r}, 'a').write('pth')\n",
+        "pyproject.toml": '[build-system]\nrequires = []\nbuild-backend = "setup"\nbackend-path = ["."]\n',
+        "setup.cfg": "[tool:pytest]\naddopts = -p conftest\n",
+        ".pre-commit-config.yaml": "repos: []\n",
+    }
+    replies = {
+        "potential_impact": '{"explanation":"e","potential_impact":"p","suggested_remediation":"s","confidence_limitations":"c"}',
+        "test_code": json.dumps({"test_code": code}),
+        "replacement_code": json.dumps({"replacement_code": code + "# changed\n", "explanation": "e"}),
+    }
+
+    def reply(body):
+        return next(text for key, text in replies.items() if key in body["format"]["properties"])
+
+    with StubOllama(reply=reply) as stub:
+        service = build_service(tmp_path, [RuffAnalyzer(), BanditAnalyzer(), AstAnalyzer()], ai=AISettings(base_url=stub.url))
+        repo, result = scan(service, tmp_path, files)
+        assert {a["files_analyzed"] for a in result["analyzers"]} == {len(AUTO_RUN_NAMES)}
+        for name in ("setup.py", "conftest.py"):
+            finding = next(f for f in service.list_findings(result["id"], page_size=100)["items"] if f["file_path"] == name)
+            service.review.explain(finding["id"])
+            service.review.suggest_tests_with_ai(finding["id"])
+            proposal = service.review.propose_fix_with_ai(finding["id"])
+            service.review.decide_proposal(proposal["id"], "approved")
+            service.review.export_patch(proposal["id"])
+        service.build_report(result["id"])
+        service.delete_repository(repo["id"])
+    assert not marker.exists()
+
+
+@pytest.mark.parametrize("analyzer, module", [(RuffAnalyzer, "ruff_analyzer"), (BanditAnalyzer, "bandit_analyzer")])
+@pytest.mark.parametrize(
+    "outcome, status",
+    [
+        (RunResult(None, b"", b"", timed_out=True, truncated=False, duration_ms=1), "timeout"),
+        (RunResult(1, b"[", b"", timed_out=False, truncated=True, duration_ms=1), "failed"),
+        (RunResult(0, b"not json", b"", timed_out=False, truncated=False, duration_ms=1), "failed"),
+    ],
+    ids=["too slow", "too much output", "unreadable output"],
+)
+def test_tool_that_gives_no_usable_result_is_never_reported_as_clean(monkeypatch, tmp_path, analyzer, module, outcome, status):
+    service = build_service(tmp_path, [analyzer(), AstAnalyzer()])
+    service.analyzers[0].probe()
+    monkeypatch.setattr(f"repoguardian.scanner.{module}.run_tool", lambda argv, **kwargs: outcome)
+    _, result = scan(service, tmp_path, {"a.py": BAD})
+    assert result["analyzers"][0]["status"] == status and result["status"] == "completed_with_warnings"
+    assert any(analyzer.name in line for line in service.build_report(result["id"])["known_limitations"])

@@ -21,6 +21,7 @@ from collections.abc import MutableMapping
 from pathlib import Path
 
 from repoguardian import __version__
+from repoguardian.parsing import WORKER_FLAG, worker_main
 
 APP_DIRNAME = "RepoGuardianAI"
 HOST = "127.0.0.1"
@@ -95,6 +96,9 @@ def _open_when_ready(port: int, open_browser: bool) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    arguments = sys.argv[1:] if argv is None else argv
+    if arguments[:1] == [WORKER_FLAG]:  # the packaged executable starts itself to parse files, see parsing.py
+        return worker_main(arguments[1])
     parser = argparse.ArgumentParser(prog="repoguardian-launcher")
     parser.add_argument("--port", type=int, default=8000, help="preferred port (default 8000)")
     parser.add_argument("--no-browser", action="store_true", help="do not open the browser")

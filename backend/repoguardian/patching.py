@@ -15,7 +15,6 @@ verification_status='not_verified'.
 
 from __future__ import annotations
 
-import ast
 import difflib
 import hashlib
 import io
@@ -25,6 +24,7 @@ from pathlib import Path
 
 from repoguardian.core.errors import PatchInvalid
 from repoguardian.core.util import source_lines
+from repoguardian.parsing import check_syntax
 
 MAX_FILE_BYTES = 1024 * 1024
 MAX_CHANGED_LINES = 2000
@@ -207,7 +207,7 @@ def validate_proposed_change(
             else "The file differs from the version the proposal was made against (stale proposal).",
         )
 
-    add(
+    size_ok = add(
         "size_ok",
         len(proposed.encode("utf-8")) <= MAX_FILE_BYTES,
         f"Proposed content must be at most {MAX_FILE_BYTES // 1024} KiB.",
@@ -215,12 +215,15 @@ def validate_proposed_change(
     add("no_nul_bytes", "\x00" not in proposed, "Proposed content must not contain NUL bytes.")
     add("changes_something", proposed != original, "The proposal must differ from the original.")
 
-    if rel_path.casefold().endswith(PYTHON_SUFFIXES):
-        try:
-            ast.parse(proposed.removeprefix(BOM))  # Python accepts a BOM in a file but not in a str
+    if size_ok and rel_path.casefold().endswith(PYTHON_SUFFIXES):
+        # Python accepts a BOM in a file but not in a str.
+        [syntax] = check_syntax([proposed.removeprefix(BOM)], max_file_bytes=MAX_FILE_BYTES)
+        if syntax["ok"]:
             add("python_syntax", True, "Proposed Python parses. This does not show the change is correct.")
-        except (SyntaxError, ValueError, RecursionError, MemoryError) as exc:
-            where = f" (line {exc.lineno})" if isinstance(exc, SyntaxError) and exc.lineno else ""
+        elif syntax.get("crashed"):
+            add("python_syntax", False, "Python's parser crashed or took too long, so the syntax could not be checked.")
+        else:
+            where = f" (line {syntax['line']})" if syntax.get("line") else ""
             add("python_syntax", False, f"Proposed Python does not parse{where}.")
 
     result.diff = make_unified_diff(rel_path, original, proposed)

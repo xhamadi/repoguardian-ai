@@ -19,10 +19,22 @@ async function check(name, fn) {
   }
 }
 const eq = (a, b, msg) => { if (a !== b) throw new Error(`${msg || "expected equal"}: got ${JSON.stringify(a)}, wanted ${JSON.stringify(b)}`); };
+// Playwright's own Chromium if it is installed, otherwise the Chrome or Edge already on this computer.
+async function launchBrowser() {
+  const errors = [];
+  for (const channel of [undefined, "chrome", "msedge"]) {
+    try {
+      const browser = await chromium.launch({ channel });
+      console.log(`browser: ${channel || "chromium"} ${browser.version()}`);
+      return browser;
+    } catch (e) { errors.push(`${channel || "chromium"}: ${String(e.message).split("\n")[0]}`); }
+  }
+  throw new Error(`no usable browser found\n${errors.join("\n")}`);
+}
 const ok = (v, msg) => { if (!v) throw new Error(msg || "assertion failed"); };
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await launchBrowser();
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, acceptDownloads: true });
   const page = await ctx.newPage();
   const consoleErrors = [];
@@ -45,6 +57,15 @@ const ok = (v, msg) => { if (!v) throw new Error(msg || "assertion failed"); };
     await page.waitForSelector(".detail pre.code");
   };
   const go = async (route) => { await page.goto(`${AI}/#/${route}`); await page.waitForSelector("main .view > *"); };
+
+  /** {tool: {status, files, findings, detail}} from the table on the scan page. */
+  const analyzerRows = (p) => p.$$eval("table", (tables) => {
+    const table = tables.find((t) => /Files analysed/.test(t.textContent));
+    return Object.fromEntries([...table.querySelectorAll("tbody tr")].map((tr) => {
+      const [tool, status, files, findings, detail] = [...tr.cells].map((c) => c.textContent.trim());
+      return [tool.split(" ")[0], { status, files, findings, detail }];
+    }));
+  });
 
   await check("shell renders with the 10 navigation items and an onboarding state", async () => {
     await page.goto(`${AI}/`);
@@ -69,7 +90,7 @@ const ok = (v, msg) => { if (!v) throw new Error(msg || "assertion failed"); };
     await page.setInputFiles("#zip-input", ZIP);
     await page.waitForSelector("table td strong:text('fixture')", { timeout: 15000 });
     const row = await page.textContent("tbody tr");
-    ok(/5/.test(row), `row: ${row}`);
+    ok(/6/.test(row), `row: ${row}`);
     await shot("02-repositories");
   });
 
@@ -94,10 +115,20 @@ const ok = (v, msg) => { if (!v) throw new Error(msg || "assertion failed"); };
     await page.click("text=Start scan");
     await page.waitForSelector("text=Scan result", { timeout: 60000 });
     const text = await page.textContent("main");
-    ok(/ruff/.test(text) && /bandit/.test(text) && /rg-ast/.test(text), "analyzer table missing");
-    ok(/unavailable/.test(text), "unavailable Bandit should be reported, not hidden");
+    const rows = await analyzerRows(page);
+    eq(Object.keys(rows).sort().join(), "bandit,rg-ast,ruff");
+    for (const [tool, row] of Object.entries(rows)) ok(/\bok\b/.test(row.status) && Number(row.findings) > 0, `${tool}: ${JSON.stringify(row)}`);
     ok(/Ignored/.test(text), "suppression policy should be stated");
     await shot("03-scan-result");
+  });
+
+  await check("files a tool could not read are named, with the right counts", async () => {
+    await page.waitForSelector(".banner.warn:has-text('Some Python files were not fully analysed.')");
+    const banner = await page.textContent(".banner.warn:has-text('not fully analysed')");
+    ok(/bandit: 1 file\(s\) not analysed: broken\.py/.test(banner) && /rg-ast: 1 file\(s\) not analysed: broken\.py/.test(banner), banner);
+    ok(!/ruff:/.test(banner), "Ruff reports the syntax error itself, so it did read the file");
+    const rows = await analyzerRows(page);
+    eq(`${rows.ruff.files}|${rows.bandit.files}|${rows["rg-ast"].files}`, "4 of 4|3 of 4|3 of 4");
   });
 
   await check("findings explorer lists, filters, searches and paginates real findings", async () => {
@@ -143,10 +174,13 @@ const ok = (v, msg) => { if (!v) throw new Error(msg || "assertion failed"); };
   await check("Explain with AI shows a structured, disclaimed explanation (stub model)", async () => {
     await openFinding("undefined", "F821");
     await page.click("button:has-text('Explain with AI')");
+    // The stub needs a few seconds, like a real model: the button must show that something is happening.
+    await page.waitForSelector("button:disabled:text-matches('Loading the model, then answering… [1-9]')", { timeout: 10000 });
     await page.waitForSelector("text=Potential impact", { timeout: 20000 });
     const t = await page.textContent(".detail");
     ok(/AI-generated and unverified/.test(t), "disclaimer missing");
     ok(/NameError/.test(t));
+    ok(!(await page.isDisabled("button:has-text('Explain with AI')")), "the button must be usable again");
   });
 
   await check("AI fix proposal: diff, validation, approve, then patch export (and the label stays 'not verified')", async () => {
@@ -267,6 +301,22 @@ const ok = (v, msg) => { if (!v) throw new Error(msg || "assertion failed"); };
     await shot("11-settings");
   });
 
+  await check("settings: an installed model can be picked with one click", async () => {
+    await go("settings");
+    await page.reload(); // the check above leaves an invalid number in the form
+    await page.waitForSelector("button.chip");
+    const model = page.locator("input[list='installed-models']");
+    const before = await model.inputValue();
+    await page.click("button.chip:text-is('other-model:latest')");
+    eq(await model.inputValue(), "other-model:latest");
+    await page.click("button:has-text('Save settings')");
+    await page.waitForSelector("text=Settings saved.");
+    eq((await (await page.request.get(`${AI}/api/v1/settings`)).json()).settings.ai_model, "other-model:latest");
+    await model.fill(before);
+    await page.click("button:has-text('Save settings')");
+    await page.waitForFunction(async (m) => (await (await fetch("/api/v1/settings")).json()).settings.ai_model === m, before);
+  });
+
   await check("destructive actions require confirmation and Cancel changes nothing", async () => {
     await go("settings");
     await page.click("button:has-text('Delete all repositories')");
@@ -316,11 +366,11 @@ const ok = (v, msg) => { if (!v) throw new Error(msg || "assertion failed"); };
     eq(dialogs.length, 0, `unexpected dialogs: ${dialogs}`);
   });
 
-  // ---- AI-unavailable mode (Ollama unreachable): the app must stay fully usable and honest ----
+  // ---- Second server: no Ollama and no Bandit. The app must stay fully usable and honest ----
   const page2 = await ctx.newPage();
   const errors2 = [];
   page2.on("pageerror", (e) => errors2.push(e.message));
-  await check("AI unavailable: scan and review still work, AI actions are disabled with a reason", async () => {
+  await check("Bandit missing: the scan still works and says that Bandit did not run", async () => {
     await page2.goto(`${NOAI}/#/repositories`);
     await page2.waitForSelector("#zip-input", { state: "attached" });
     await page2.setInputFiles("#zip-input", ZIP);
@@ -328,6 +378,13 @@ const ok = (v, msg) => { if (!v) throw new Error(msg || "assertion failed"); };
     await page2.goto(`${NOAI}/#/scan`);
     await page2.click("text=Start scan");
     await page2.waitForSelector("text=Scan result", { timeout: 60000 });
+    const rows = await analyzerRows(page2);
+    ok(/unavailable/.test(rows.bandit.status) && rows.bandit.files === "–" && /not installed/.test(rows.bandit.detail), JSON.stringify(rows.bandit));
+    ok(/\bok\b/.test(rows.ruff.status) && Number(rows.ruff.findings) > 0, JSON.stringify(rows.ruff));
+    ok(/One or more analyzers did not run/.test(await page2.textContent("main")), "the result must be called incomplete");
+  });
+
+  await check("AI unavailable: review still works, AI actions are disabled with a reason", async () => {
     await page2.goto(`${NOAI}/#/findings`);
     await page2.waitForSelector("table tbody tr");
     await page2.click("table tbody tr");

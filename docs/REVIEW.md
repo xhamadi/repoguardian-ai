@@ -2,6 +2,11 @@
 
 Date: 2026-12-23. Reviewed: the first commit of this repository. Nothing was fixed during the review.
 
+## Needs Hammad
+
+- Check the grades in [evaluation/README.md](../evaluation/README.md). They were given by an AI assistant (Claude).
+- Check each university's rules on AI tools before you submit the project (M6).
+
 ## Status after phase 1 (2026-12-23, same machine)
 
 The rest of this document describes the state **before** the fixes. Fixed since then, each checked by running it:
@@ -23,9 +28,31 @@ The rest of this document describes the state **before** the fixes. Fixed since 
 Found and fixed on the way: an archive with an undecodable entry name, and a download that was cut off early, are now
 rejected cleanly.
 
-Still open: browser checks are **25 of 26**, because one check wrongly expects Bandit to be missing (phase 2). M5, M6, M8 and
+Still open after phase 1: browser checks were **25 of 26**, because one check wrongly expected Bandit to be missing. M5, M6, M8 and
 L5 to L10 are unchanged. Files inside `venv`, `node_modules` and similar folders are skipped at import by design, and only
 their number is shown. Not tested: Linux, Python 3.12 and 3.13.
+
+## Status after phase 2 (2026-12-23, same machine)
+
+- `run-tests.ps1 -E2E`: Ruff clean, pytest **457 passed, 0 failed, 4 skipped**, browser checks **29 of 29** with the installed Chrome.
+- Coverage of `backend/repoguardian`, lines and branches together: **92%**. Lowest: `launcher.py` (52%), the desktop
+  start program, and `parsing.py` (51%), whose worker half runs in a child process that the measurement does not see.
+- The regression tests were also run against older versions. Those for unusual line breaks, hidden folders, entry floods,
+  device names, long `elif` chains, cloud models, CORS and nested JSON fail on the first commit. Nine tests for the Ruff crash and
+  the slow start fail on the phase 1 commit. The download tests (M4) cannot run on the old code, which had no such setting.
+- AI explanations by `llama3` on 20 findings: diagnosis correct in 11, partly correct in 4, wrong in 5; fix correct in 12, partly
+  in 3, wrong in 5. It presented harmless findings as dangerous. Method, raw answers and limits:
+  [evaluation/README.md](../evaluation/README.md).
+
+New problems found by these tests, all fixed:
+
+| Severity | Problem | Now |
+| --- | --- | --- |
+| High | Python's own parser can crash the whole process, which would have stopped the app. Seen with Python 3.14.6 for a hostile file and also, now and then, for a plain 2 MB file (2 of 28 runs in one comparison; 0 of 20 with Python 3.11, too few to blame the version) | Parsing runs in a separate process. A crash is retried, then costs only that file |
+| High | One deeply nested file crashed Ruff, and all Ruff findings of the repository were lost (reported as "failed") | Only the crashing file is left out, and it is named |
+| Medium | If Bandit started slowly while a model was loading, it stayed "unavailable" until a restart | Longer limit, and the answer is not remembered |
+
+Not tested: Linux, Python 3.12 and 3.13, the packaged `.exe`, AI fix proposals and test suggestions with a real model.
 
 Machine: Windows 11 Home (10.0.22631), 12 GB RAM, Python 3.14.6, Ruff 0.17.8, Bandit 1.9.4, Starlette 1.11.2,
 Chrome 159, Ollama with `llama3:latest`. Labels used below: **observed** means it was run and seen;

@@ -21,7 +21,7 @@ from pathlib import Path
 from repoguardian.scanner.base import Analyzer, AnalyzerOutput, ScanContext, coverage
 from repoguardian.scanner.models import AnalyzerResult, Finding, ToolInfo
 from repoguardian.scanner.normalize import clip, relative_posix, severity_for_bandit
-from repoguardian.scanner.runner import ToolUnavailable, find_tool, run_tool
+from repoguardian.scanner.runner import PROBE_TIMEOUT_S, ToolUnavailable, find_tool, run_tool
 
 _VERSION_RE = re.compile(r"bandit\s+(\d+\.\d+\S*)", re.IGNORECASE)
 _AUTO = object()
@@ -113,7 +113,12 @@ class BanditAnalyzer(Analyzer):
             try:
                 with tempfile.TemporaryDirectory() as cwd:
                     res = run_tool(
-                        [*self._command, "--version"], cwd=Path(cwd), timeout_s=20, max_output_bytes=8192
+                        [*self._command, "--version"], cwd=Path(cwd), timeout_s=PROBE_TIMEOUT_S, max_output_bytes=8192
+                    )
+                if res.timed_out:  # a busy computer, not a missing tool: do not remember this answer
+                    return ToolInfo(
+                        name=self.name, available=False,
+                        detail=f"bandit did not answer within {PROBE_TIMEOUT_S} s; the computer may be busy, try again",
                     )
                 match = _VERSION_RE.search(res.stdout.decode("utf-8", "replace"))
                 if res.returncode == 0 and match:

@@ -35,6 +35,9 @@ def find_tool(name: str) -> str | None:
     return shutil.which(name)
 
 
+PROBE_TIMEOUT_S = 60  # Bandit was seen to need more than 20 s to start while a local model was loading
+
+
 class ToolUnavailable(Exception):
     """The requested executable is missing or could not be started."""
 

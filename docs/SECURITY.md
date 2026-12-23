@@ -7,6 +7,8 @@ it makes no claim that the software is free of vulnerabilities.
 ## Hard rules
 
 - Imported code is **never executed** (no imports, no test runs, no build scripts, no `git` hooks). Analyzers parse text.
+- Python files are parsed in a separate process, because a file can crash Python's own parser. A crash costs the scan of that
+  one file, which is reported, and never stops the application.
 - Nothing is sent over the network except (a) a GitHub archive download you request and (b) prompts to Ollama **on this computer**.
 - The API listens on `127.0.0.1` only. There is no authentication because there is no remote access by design.
 - AI is optional and its output is never trusted: it is schema-validated, bounded and labelled unverified.
