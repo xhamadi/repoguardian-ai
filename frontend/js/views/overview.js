@@ -1,4 +1,4 @@
-import { h, icon, pill, fmtDate, fmtInt, emptyState, clear } from "../dom.js";
+import { h, icon, pill, fmtDate, fmtInt, emptyState, fill } from "../dom.js";
 import { api } from "../api.js";
 import { state, currentRepo } from "../state.js";
 import { navigate, hashFor } from "../router.js";
@@ -12,7 +12,7 @@ function stat(iconName, tone, title, value, hint) {
 export async function mount(root, { signal }) {
   const head = pageHead("Overview", "Where your repositories stand, based on real scan data stored on this computer.");
   if (!state.repos.length) {
-    clear(root).append(head, h("div", { class: "card" }, emptyState({
+    fill(root, head, h("div", { class: "card" }, emptyState({
       iconName: "shield",
       title: "Welcome to RepoGuardian AI",
       body: "Import a Python repository (ZIP or public GitHub URL), scan it with Ruff, Bandit and built-in checks, then review findings, optionally with a local AI model.",
@@ -25,7 +25,7 @@ export async function mount(root, { signal }) {
   const a = await api.get("/analytics", { signal, query: { repository_id: repo && repo.id } });
   const latest = a.scan_history[a.scan_history.length - 1];
   const high = a.totals.high_severity_in_latest_scans;
-  clear(root).append(
+  fill(root,
     head,
     aiNotice(state.ai),
     h("p", { class: "muted small", style: "margin:12px 0" }, `Showing: ${repo ? repo.name : "all repositories"} (change it with the selector at the top).`),

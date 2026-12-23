@@ -19,8 +19,9 @@ Fixes from the review in [REVIEW.md](REVIEW.md):
 - A slow start of Ruff or Bandit on a busy computer is no longer remembered as "unavailable" until the next restart.
 - Browser checks use an installed Chrome or Edge if Playwright's Chromium is missing.
 - Added a small evaluation of the AI explanations, see [evaluation/README.md](../evaluation/README.md).
-- Exact package versions are pinned in `backend/requirements.lock`.
+- Exact package versions are pinned in `backend/requirements-lock.txt`.
 - Documentation rewritten from what was observed on Windows. PHASE_STATUS was merged into [TESTING.md](TESTING.md).
+- The Overview page no longer prints the word "null" under its heading.
 - Tests pass on Windows; a missing Ruff is a test failure instead of a skip.
 
 ## 0.1.0 (first build, unreleased)

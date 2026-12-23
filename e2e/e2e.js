@@ -273,6 +273,19 @@ const ok = (v, msg) => { if (!v) throw new Error(msg || "assertion failed"); };
     await page.waitForSelector("svg.chart-svg polyline", { state: "attached" });
   });
 
+  await check("no screen shows a stray null, undefined or NaN when there is data and the AI is ready", async () => {
+    for (const r of ["overview", "repositories", "scan", "findings", "ai-review", "fix-studio", "tests", "analytics", "reports", "settings"]) {
+      await go(r);
+      await page.waitForLoadState("networkidle");
+      const stray = await page.$eval("main", (m) => {
+        const w = document.createTreeWalker(m, NodeFilter.SHOW_TEXT), found = [];
+        while (w.nextNode()) if (/^(null|undefined|NaN|\[object .*)$/.test(w.currentNode.data.trim())) found.push(w.currentNode.data);
+        return found;
+      });
+      eq(stray.length, 0, `${r} shows ${stray}`);
+    }
+  });
+
   await check("reports: preview, JSON and Markdown downloads, PDF clearly unavailable", async () => {
     await go("reports");
     await page.waitForSelector("text=Known limitations");

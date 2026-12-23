@@ -60,7 +60,7 @@ Measured on 2026-12-23 on a Windows 11 laptop with Python 3.14.6.
 | What | Result | Evidence |
 | --- | --- | --- |
 | Backend tests | 457 passed, 4 skipped (symbolic links need extra rights on Windows) | [TESTING](docs/TESTING.md) |
-| Browser checks in Chrome | 29 of 29 | [TESTING](docs/TESTING.md) |
+| Browser checks in Chrome | 30 of 30 | [TESTING](docs/TESTING.md) |
 | Coverage, lines and branches | 92% | [TESTING](docs/TESTING.md) |
 | Places tried to hide code from the scanners | 22, none worked after the fixes | [REVIEW](docs/REVIEW.md) |
 | AI diagnoses, `llama3` on 20 findings | 11 correct, 4 partly correct, 5 wrong | [evaluation](evaluation/README.md) |
@@ -105,7 +105,7 @@ For AI explanations, install Ollama and choose one of your models in Settings. H
 On Linux or macOS (an earlier version was tested on Linux, the current one not yet):
 
 ```bash
-python -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt -c backend/requirements.lock
+python -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt -c backend/requirements-lock.txt
 cd backend && ../.venv/bin/python -m repoguardian.cli serve
 ```
 

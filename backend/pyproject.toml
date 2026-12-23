@@ -14,6 +14,9 @@ select = ["E", "F", "B", "I", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501"]  # long literal fixtures and assertions read better unwrapped
+"build_site.py" = ["E501"]  # HTML templates
+"serve_e2e.py" = ["E501"]
+"cases.py" = ["E501"]
 
 # Bandit on RepoGuardian's own code: bandit -c pyproject.toml -r repoguardian
 # Switched off after reading every place that was reported (2026-12-23):

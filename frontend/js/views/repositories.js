@@ -1,4 +1,4 @@
-import { h, icon, fmtBytes, fmtDate, fmtInt, pill, toast, confirmDialog, emptyState, clear, errorBanner } from "../dom.js";
+import { h, icon, fmtBytes, fmtDate, fmtInt, pill, toast, confirmDialog, emptyState, clear, fill, errorBanner } from "../dom.js";
 import { api, isAbort } from "../api.js";
 import { state, refreshRepos, selectRepo } from "../state.js";
 import { navigate } from "../router.js";
@@ -15,7 +15,7 @@ export async function mount(root, { signal }) {
   const listHost = h("div");
   let busy = false;
 
-  const showError = (err) => clear(errorHost).append(err ? errorBanner(err) : "");
+  const showError = (err) => fill(errorHost, err ? errorBanner(err) : "");
   const setBusy = (v) => { busy = v; ghBtn.disabled = v; fileInput.disabled = v; };
 
   async function finish(repo) {
@@ -33,7 +33,7 @@ export async function mount(root, { signal }) {
     setBusy(true);
     const bar = h("progress", { max: 100, value: 0, "aria-label": "Upload progress" });
     const text = h("span", { class: "small muted" }, `Uploading ${file.name}…`);
-    clear(progressHost).append(h("div", { class: "stack" }, text, bar));
+    fill(progressHost, h("div", { class: "stack" }, text, bar));
     const fd = new FormData();
     fd.append("file", file);
     if (nameInput.value.trim()) fd.append("name", nameInput.value.trim());
@@ -58,7 +58,7 @@ export async function mount(root, { signal }) {
     const url = ghInput.value.trim();
     if (!url) return showError(new Error("Enter a GitHub repository URL."));
     setBusy(true);
-    clear(progressHost).append(h("div", { class: "stack" }, h("span", { class: "small muted" }, "Downloading the archive and validating it. This can take a minute…"), h("div", { class: "indeterminate" })));
+    fill(progressHost, h("div", { class: "stack" }, h("span", { class: "small muted" }, "Downloading the archive and validating it. This can take a minute…"), h("div", { class: "indeterminate" })));
     try {
       const repo = await api.post("/repositories", { github_url: url });
       ghInput.value = "";
@@ -87,7 +87,7 @@ export async function mount(root, { signal }) {
   async function load() {
     try {
       const { items } = await api.get("/repositories", { signal });
-      clear(listHost).append(
+      fill(listHost,
         items.length
           ? h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Name"), h("th", {}, "Source"), h("th", { class: "num" }, "Files"), h("th", { class: "num" }, "Size"), h("th", {}, "Imported"), h("th", {}, "Latest scan"), h("th", {}, "Actions"))),
               h("tbody", {}, ...items.map((r) => h("tr", { class: r.id === state.repoId ? "selected" : "" },
@@ -103,7 +103,7 @@ export async function mount(root, { signal }) {
           : emptyState({ iconName: "folder", title: "No repositories yet", body: "Import one above to get started." }),
       );
     } catch (err) {
-      if (!isAbort(err)) clear(listHost).append(errorBanner(err, load));
+      if (!isAbort(err)) fill(listHost, errorBanner(err, load));
     }
   }
 
@@ -120,7 +120,7 @@ export async function mount(root, { signal }) {
     }
   }
 
-  clear(root).append(
+  fill(root,
     pageHead("Repositories", "Import a Python repository from a ZIP file or a public GitHub URL. Only Python files are analysed."),
     errorHost,
     h("div", { class: "grid two" },

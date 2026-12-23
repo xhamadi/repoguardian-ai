@@ -1,4 +1,4 @@
-import { h, icon, pill, label, fmtDate, fmtInt, fmtDuration, clear, errorBanner, toast, copyText } from "../dom.js";
+import { h, icon, pill, label, fmtDate, fmtInt, fmtDuration, fill, errorBanner, toast, copyText } from "../dom.js";
 import { api, apiUrl, isAbort } from "../api.js";
 import { barList, SEVERITY_TONE } from "../charts.js";
 import { pageHead, requireRepo, noScanState, loading, coverageText, missedFilesBanner } from "./common.js";
@@ -14,8 +14,8 @@ export async function mount(root, { signal }) {
   const sel = h("select", { "aria-label": "Scan", onChange: (e) => { scanId = e.target.value; load(); } }, ...scans.map((s) => h("option", { value: s.id, selected: s.id === scanId }, `${fmtDate(s.started_at)} · ${s.finding_count} findings`)));
 
   async function load() {
-    clear(body).append(loading());
-    clear(toolbar).append(
+    fill(body, loading());
+    fill(toolbar,
       h("a", { class: "btn primary", href: apiUrl(`/reports/${scanId}`, { format: "json", download: 1 }), download: "" }, icon("download", 16), "Download JSON"),
       h("a", { class: "btn", href: apiUrl(`/reports/${scanId}`, { format: "markdown", download: 1 }), download: "" }, icon("download", 16), "Download Markdown"),
       h("button", { class: "btn", type: "button", disabled: true, title: "PDF export is not implemented in this build. Use JSON or Markdown." }, icon("file", 16), "PDF (not available)"),
@@ -24,7 +24,7 @@ export async function mount(root, { signal }) {
     try {
       const r = await api.get(`/reports/${scanId}`, { signal });
       const sev = Object.entries(r.summary.by_severity).map(([key, count]) => ({ key, count }));
-      clear(body).append(
+      fill(body,
         h("div", { class: "stack" },
           h("section", { class: "card stack" }, h("h2", {}, "Summary"),
             h("dl", { class: "kv" }, h("dt", {}, "Repository"), h("dd", {}, r.repository.name), h("dt", {}, "Scan"), h("dd", {}, `${fmtDate(r.scan.started_at)} · `, pill(r.scan.status)), h("dt", {}, "Python files found"), h("dd", {}, fmtInt(r.scan.files_analyzed)), h("dt", {}, "Findings"), h("dd", {}, fmtInt(r.scan.finding_count)), h("dt", {}, "Duration"), h("dd", {}, fmtDuration(r.scan.duration_ms)), h("dt", {}, "Generated"), h("dd", {}, `${fmtDate(r.generated_at)} by RepoGuardian ${r.app_version}`)),
@@ -37,10 +37,10 @@ export async function mount(root, { signal }) {
         ),
       );
     } catch (err) {
-      if (!isAbort(err)) clear(body).append(errorBanner(err, load));
+      if (!isAbort(err)) fill(body, errorBanner(err, load));
     }
   }
 
-  clear(root).append(pageHead("Reports", "Preview and export a scan. Reports state plainly that nothing was executed or verified."), h("div", { class: "card stack", style: "margin-bottom:16px" }, h("label", { class: "field" }, "Scan", sel), toolbar), body);
+  fill(root, pageHead("Reports", "Preview and export a scan. Reports state plainly that nothing was executed or verified."), h("div", { class: "card stack", style: "margin-bottom:16px" }, h("label", { class: "field" }, "Scan", sel), toolbar), body);
   await load();
 }

@@ -24,7 +24,7 @@ Or double-click `Start RepoGuardian.bat`: the first start runs the setup, later 
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\python -m pip install -r backend\requirements-dev.txt -c backend\requirements.lock
+.venv\Scripts\python -m pip install -r backend\requirements-dev.txt -c backend\requirements-lock.txt
 cd backend
 ..\.venv\Scripts\python -m repoguardian.cli migrate
 ..\.venv\Scripts\python -m repoguardian.cli serve --port 8000

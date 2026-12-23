@@ -1,4 +1,4 @@
-import { h, icon, pill, fmtDate, fmtDuration, fmtInt, errorBanner, clear } from "../dom.js";
+import { h, icon, pill, fmtDate, fmtDuration, fmtInt, errorBanner, clear, fill } from "../dom.js";
 import { api, isAbort } from "../api.js";
 import { state, notify, refreshRepos, selectRepo } from "../state.js";
 import { navigate } from "../router.js";
@@ -26,13 +26,13 @@ export async function mount(root, { signal }) {
     const start = Date.now();
     const timer = h("span", { class: "small muted" }, "Scanning… 0 s");
     const tick = setInterval(() => (timer.textContent = `Scanning… ${Math.round((Date.now() - start) / 1000)} s`), 500);
-    clear(progressHost).append(h("div", { class: "card stack", role: "status" }, timer, h("div", { class: "indeterminate" }), h("p", { class: "small muted" }, "The analyzers run on a copy-free, read-only view of the imported files. The scan cannot be cancelled once started; it stops on its own at the configured timeout.")));
+    fill(progressHost, h("div", { class: "card stack", role: "status" }, timer, h("div", { class: "indeterminate" }), h("p", { class: "small muted" }, "The analyzers run on a copy-free, read-only view of the imported files. The scan cannot be cancelled once started; it stops on its own at the configured timeout.")));
     try {
       const scan = await api.post("/scans", { repository_id: repo.id });
       await refreshRepos();
-      clear(resultHost).append(renderResult(scan));
+      fill(resultHost, renderResult(scan));
     } catch (err) {
-      clear(resultHost).append(errorBanner(err));
+      fill(resultHost, errorBanner(err));
     } finally {
       clearInterval(tick);
       clear(progressHost);
@@ -60,17 +60,17 @@ export async function mount(root, { signal }) {
   async function loadHistory() {
     try {
       const { items } = await api.get("/scans", { signal, query: { repository_id: repo.id } });
-      clear(historyHost).append(items.length
+      fill(historyHost, items.length
         ? h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Started"), h("th", {}, "Status"), h("th", { class: "num" }, "Files"), h("th", { class: "num" }, "Findings"), h("th", { class: "num" }, "Duration"))),
             h("tbody", {}, ...items.map((s) => h("tr", {}, h("td", {}, fmtDate(s.started_at)), h("td", {}, pill(s.status)), h("td", { class: "num" }, fmtInt(s.files_analyzed)), h("td", { class: "num" }, fmtInt(s.finding_count)), h("td", { class: "num" }, fmtDuration(s.duration_ms)))))))
         : h("p", { class: "muted" }, "No scans yet for this repository."));
     } catch (err) {
-      if (!isAbort(err)) clear(historyHost).append(errorBanner(err, loadHistory));
+      if (!isAbort(err)) fill(historyHost, errorBanner(err, loadHistory));
     }
   }
 
   runBtn.addEventListener("click", run);
-  clear(root).append(
+  fill(root,
     pageHead("New Scan", "Scans are static analysis only. Imported code is never executed, and the repository's own lint configuration cannot hide findings."),
     h("section", { class: "card stack" },
       h("div", { class: "picker" }, h("label", { class: "field" }, "Repository", picker)),

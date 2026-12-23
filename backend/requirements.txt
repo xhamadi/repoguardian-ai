@@ -1,4 +1,4 @@
-# Runtime dependencies. Python 3.12+. The exact versions the tests ran with are in requirements.lock.
+# Runtime dependencies. Python 3.12+. The exact versions the tests ran with are in requirements-lock.txt.
 starlette>=1.7,<2          # (HTTP API + static UI; FastAPI is NOT used)
 uvicorn>=0.54
 pydantic>=2.13,<3

@@ -45,26 +45,27 @@ Results: "Status after phase 2" in [REVIEW.md](REVIEW.md).
 
 ## Phase 3: Clean up for publication
 
-- [ ] Rewrite README, TESTING, PHASE_STATUS, SETUP_WINDOWS, SECURITY and LIMITATIONS from what was really observed.
+- [x] Rewrite README, TESTING, PHASE_STATUS, SETUP_WINDOWS, SECURITY and LIMITATIONS from what was really observed.
       Merge PHASE_STATUS into TESTING.
-- [ ] Remove "not run on Windows" notes from code and scripts as each one is confirmed.
-- [ ] M5: correct the PDF documentation and export it again.
-- [ ] M6: write a short, honest statement on how AI tools were used, and check each university's rules on it.
-- [ ] L6: use Hammad Hassan in `LICENSE` and the installer, if that is the wish.
-- [ ] L5: pin tested versions in a lock file and run `pip-audit`.
+- [x] Remove "not run on Windows" notes from code and scripts as each one is confirmed.
+- [x] M5: correct the PDF documentation and export it again.
+- [x] M6: write a short, honest statement on how AI tools were used.
+- [ ] M6: check each university's rules on AI tools (Hammad).
+- [x] L6: use Hammad Hassan in `LICENSE` and the installer.
+- [x] L5: pin tested versions in a lock file and run `pip-audit`.
 - [ ] Have a person check the grades in [evaluation/README.md](../evaluation/README.md); they were given by an AI assistant.
 
 ## Phase 4: GitHub Actions CI
 
-- [ ] `ci.yml`: Ruff and pytest on Windows and Ubuntu, Python 3.12 to 3.14, with Bandit installed.
-- [ ] Fail the build if a Ruff or Bandit test is skipped.
-- [ ] Symlink tests run on Ubuntu, because Windows needs extra rights for them.
-- [ ] Browser checks with Playwright on Ubuntu, screenshots kept as artifacts. This downloads nothing to the laptop.
-- [ ] `pip-audit` and Bandit on RepoGuardian's own code; Dependabot.
-- [ ] Optional: a manual workflow that builds the Windows exe. Do not mention an exe in the README until it has run.
+- [x] `ci.yml`: Ruff and pytest on Windows and Ubuntu, Python 3.12 to 3.14, with Bandit installed.
+- [x] Fail the build if a Ruff or Bandit test is skipped.
+- [x] Symlink tests run on Ubuntu, because Windows needs extra rights for them.
+- [x] Browser checks with Playwright on Ubuntu, screenshots kept as artifacts. This downloads nothing to the laptop.
+- [x] `pip-audit` and Bandit on RepoGuardian's own code; Dependabot.
+- [x] Optional: a manual workflow that builds the Windows exe. Do not mention an exe in the README until it has run.
 - [ ] Add the CI badge only after the first green run.
 
-Free for public repositories. Needs a push, so it starts only when asked for.
+The files are written and their commands were tried on Windows, but **no workflow has ever run**. That needs a push.
 
 ## Phase 5: Professional README
 

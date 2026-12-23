@@ -1,4 +1,4 @@
-import { h, icon, pill, label, fmtInt, toast, copyText, downloadText, safeLink, debounce, errorBanner, clear, skeleton, emptyState } from "../dom.js";
+import { h, icon, pill, label, fmtInt, toast, copyText, downloadText, safeLink, debounce, errorBanner, fill, skeleton, emptyState } from "../dom.js";
 import { api, isAbort } from "../api.js";
 import { state, aiReady, aiUnavailableReason } from "../state.js";
 import { navigate, replaceParams } from "../router.js";
@@ -26,13 +26,13 @@ export async function mount(root, { params, signal }) {
   const sync = () => replaceParams("findings", { finding: selectedId, q: f.q });
 
   async function loadList() {
-    clear(tableHost).append(skeleton(5));
+    fill(tableHost, skeleton(5));
     try {
       lastList = await api.get(`/scans/${scanId}/findings`, { signal, query: { severity: f.severity, tool: f.tool, review_status: f.review_status, file: f.file, q: f.q, sort: f.sort, direction: f.direction, page: f.page, page_size: f.page_size } });
       renderTable();
       renderFilters();
     } catch (err) {
-      if (!isAbort(err)) clear(tableHost).append(errorBanner(err, loadList));
+      if (!isAbort(err)) fill(tableHost, errorBanner(err, loadList));
     }
   }
 
@@ -48,7 +48,7 @@ export async function mount(root, { params, signal }) {
 
   function renderFilters() {
     const counts = (lastList && lastList.counts) || { by_severity: {}, by_tool: {} };
-    clear(filterHost).append(
+    fill(filterHost,
       h("div", { class: "filter-group" }, h("h3", {}, "Severity"),
         ...SEVERITIES.map((s) => h("label", { class: "check" },
           h("input", { type: "checkbox", checked: f.severity.includes(s), onChange: (e) => { f.severity = e.target.checked ? [...f.severity, s] : f.severity.filter((x) => x !== s); f.page = 1; loadList(); } }),
@@ -71,7 +71,7 @@ export async function mount(root, { params, signal }) {
   function renderTable() {
     const { items, total, page } = lastList;
     const pages = Math.max(1, Math.ceil(total / f.page_size));
-    clear(tableHost).append(
+    fill(tableHost,
       items.length
         ? h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, sortBtn("severity", "Severity"), sortBtn("rule_id", "Rule"), sortBtn("file_path", "Location"), h("th", {}, "Message"), sortBtn("review_status", "Status"))),
             h("tbody", {}, ...items.map((x) => h("tr", { class: `clickable${x.id === selectedId ? " selected" : ""}`, tabindex: "0", "aria-label": `${x.severity} ${x.rule_id} in ${x.file_path} line ${x.line}`,
@@ -92,9 +92,9 @@ export async function mount(root, { params, signal }) {
 
   async function loadDetail() {
     if (!selectedId) {
-      return clear(detailHost).append(emptyState({ iconName: "bug", title: "Select a finding", body: "Choose a row to see the code, the rule and the review actions." }));
+      return fill(detailHost, emptyState({ iconName: "bug", title: "Select a finding", body: "Choose a row to see the code, the rule and the review actions." }));
     }
-    clear(detailHost).append(skeleton(6));
+    fill(detailHost, skeleton(6));
     try {
       const id = selectedId;
       const [d, src] = await Promise.all([api.get(`/findings/${id}`, { signal }), api.get(`/findings/${id}/source`, { signal }).catch(() => null)]);
@@ -102,7 +102,7 @@ export async function mount(root, { params, signal }) {
       renderDetail(d, src);
     } catch (err) {
       if (isAbort(err)) return;
-      clear(detailHost).append(errorBanner(err, loadDetail));
+      fill(detailHost, errorBanner(err, loadDetail));
     }
   }
 
@@ -121,7 +121,7 @@ export async function mount(root, { params, signal }) {
 
     const explainBtn = h("button", { class: "btn", type: "button", disabled: !aiOk, title: why || "Ask the local model to explain this finding" }, icon("sparkles", 16), "Explain with AI");
     explainBtn.addEventListener("click", () => withAiBusy(explainBtn, async () => {
-      try { clear(explainOut).append(explanationCard(await api.post("/ai/explain", { finding_id: d.id }))); }
+      try { fill(explainOut, explanationCard(await api.post("/ai/explain", { finding_id: d.id }))); }
       catch (err) { toast(err.message, "error", 7000); }
     }));
     const aiFixBtn = h("button", { class: "btn", type: "button", disabled: !aiOk, title: why || "Ask the local model for a fix proposal" }, icon("wrench", 16), "Propose fix (AI)");
@@ -136,7 +136,7 @@ export async function mount(root, { params, signal }) {
     }));
 
     const text = `${d.severity.toUpperCase()} ${d.rule_id} (${d.tool})\n${d.file_path}:${d.line}\n${d.message}`;
-    clear(detailHost).append(h("div", { class: "stack" },
+    fill(detailHost, h("div", { class: "stack" },
       h("div", { class: "row between" }, h("h2", { class: "break" }, d.rule_id), pill(d.severity)),
       h("p", { class: "break" }, d.message),
       h("p", { class: "mono small muted break" }, `${d.file_path}:${d.line}${d.column ? `:${d.column}` : ""} · ${d.tool}`),
@@ -160,7 +160,7 @@ export async function mount(root, { params, signal }) {
   const onSearch = debounce(() => { f.q = searchBox.value.trim(); f.page = 1; sync(); loadList(); }, 300);
   searchBox.addEventListener("input", onSearch);
 
-  clear(root).append(
+  fill(root,
     pageHead("Findings Explorer", `${repo.name} · latest scan. Severity is a rule-category heuristic, and findings are static-analysis signals, not confirmed bugs.`),
     h("div", { class: "row", style: "margin-bottom:12px" }, searchBox),
     h("div", { class: "explorer" }, filterHost, tableHost, detailHost),

@@ -36,6 +36,11 @@ export function clear(el) {
   return el;
 }
 
+/** Replace everything in el. Unlike el.append(), this skips null: "nothing to show" must not appear as the word "null". */
+export function fill(el, ...children) {
+  return append(clear(el), children);
+}
+
 const ICONS = {
   shield: [["path", { d: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" }], ["path", { d: "M9 12l2 2 4-4" }]],
   dashboard: [

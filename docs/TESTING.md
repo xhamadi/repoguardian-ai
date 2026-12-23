@@ -3,13 +3,13 @@
 Everything on this page was run and observed. What was not run is listed at the end.
 
 **Last run:** 2026-12-23, Windows 11 Home (10.0.22631), 12 GB RAM, Python 3.14.6, Ruff 0.17.8, Bandit 1.9.4,
-Starlette 1.11.2, Chrome 159. Exact package versions: [requirements.lock](../backend/requirements.lock).
+Starlette 1.11.2, Chrome 159. Exact package versions: [requirements-lock.txt](../backend/requirements-lock.txt).
 
 | Check | Result |
 | --- | --- |
 | `ruff check` on the backend | Clean |
 | Backend tests (`pytest`) | 457 passed, 0 failed, 4 skipped |
-| Browser checks (`e2e/`) | 29 of 29 |
+| Browser checks (`e2e/`) | 30 of 30 |
 | Coverage of `backend/repoguardian`, lines and branches | 92% |
 | `pip-audit` on the pinned versions | No known vulnerabilities |
 | `setup.ps1`, `start-backend.ps1`, `start-frontend.ps1`, `Start RepoGuardian.bat` in a fresh clone, path with a space | Work |

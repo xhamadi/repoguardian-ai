@@ -24,6 +24,8 @@ backend/data/
 # Node (only used by the optional browser E2E tests)
 node_modules/
 e2e/out/
+e2e-screenshots/
+backend/results.xml
 
 # Build / packaging output
 build/

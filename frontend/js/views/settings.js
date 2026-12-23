@@ -1,4 +1,4 @@
-import { h, icon, pill, fmtBytes, toast, confirmDialog, clear, errorBanner, withBusy, label } from "../dom.js";
+import { h, icon, pill, fmtBytes, toast, confirmDialog, clear, fill, errorBanner, withBusy, label } from "../dom.js";
 import { api, apiUrl, isAbort } from "../api.js";
 import { state, refreshRepos, refreshAi, refreshSystem, aiUnavailableReason } from "../state.js";
 import { toggleTheme, currentTheme } from "../app.js";
@@ -6,7 +6,7 @@ import { pageHead } from "./common.js";
 
 export async function mount(root, { signal }) {
   let data;
-  try { data = await api.get("/settings", { signal }); } catch (err) { if (!isAbort(err)) clear(root).append(pageHead("Settings"), errorBanner(err)); return; }
+  try { data = await api.get("/settings", { signal }); } catch (err) { if (!isAbort(err)) fill(root, pageHead("Settings"), errorBanner(err)); return; }
   const s = data.settings, ro = data.read_only;
   const errHost = h("div");
 
@@ -24,9 +24,9 @@ export async function mount(root, { signal }) {
   function drawAi() {
     const a = state.ai;
     const names = (a && a.installed_models) || [];
-    clear(modelList).append(...names.map((n) => h("option", { value: n })));
-    clear(modelHint).append(...(names.length ? [h("span", { class: "small muted" }, "Installed:"), ...names.map((n) => h("button", { class: "chip", type: "button", onClick: () => { model.value = n; } }, n))] : []));
-    clear(aiStatusHost).append(a
+    fill(modelList, ...names.map((n) => h("option", { value: n })));
+    fill(modelHint, ...(names.length ? [h("span", { class: "small muted" }, "Installed:"), ...names.map((n) => h("button", { class: "chip", type: "button", onClick: () => { model.value = n; } }, n))] : []));
+    fill(aiStatusHost, a
       ? h("div", { class: "stack" }, h("div", { class: "row" }, pill(a.state === "ready" ? "ready" : a.enabled ? "failed" : "info", a.enabled ? a.state : "disabled")), a.detail ? h("p", { class: "small muted break" }, a.detail) : null,
           h("dl", { class: "kv" }, h("dt", {}, "Ollama address"), h("dd", {}, ro.ollama_url), h("dt", {}, "Model"), h("dd", {}, a.model), h("dt", {}, "Installed models"), h("dd", {}, a.installed_models && a.installed_models.length ? a.installed_models.join(", ") : "none found")))
       : h("p", { class: "muted" }, "Unknown."));
@@ -66,7 +66,7 @@ export async function mount(root, { signal }) {
   const themeBtn = h("button", { class: "btn", type: "button" }, `Theme: ${currentTheme()} (switch)`);
   themeBtn.addEventListener("click", () => { toggleTheme(); themeBtn.textContent = `Theme: ${currentTheme()} (switch)`; });
 
-  clear(root).append(
+  fill(root,
     pageHead("Settings", `RepoGuardian AI v${ro.version}. Everything here applies to this computer only.`),
     h("div", { class: "grid two" },
       h("section", { class: "card stack" }, h("h2", {}, "Appearance"), themeBtn),

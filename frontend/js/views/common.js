@@ -1,4 +1,4 @@
-import { h, icon, emptyState, skeleton, clear, fmtInt, withBusy } from "../dom.js";
+import { h, icon, emptyState, skeleton, fill, fmtInt, withBusy } from "../dom.js";
 import { api } from "../api.js";
 import { state, currentRepo } from "../state.js";
 import { navigate } from "../router.js";
@@ -11,7 +11,7 @@ export function pageHead(title, description, ...actions) {
 export function requireRepo(root, title, description) {
   const repo = currentRepo();
   if (repo) return repo;
-  clear(root).append(
+  fill(root,
     pageHead(title, description),
     h("div", { class: "card" }, emptyState({
       iconName: "folder",
@@ -24,7 +24,7 @@ export function requireRepo(root, title, description) {
 }
 
 export function noScanState(root, title, description, repo) {
-  clear(root).append(
+  fill(root,
     pageHead(title, description),
     h("div", { class: "card" }, emptyState({
       iconName: "scan",

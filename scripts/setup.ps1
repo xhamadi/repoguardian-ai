@@ -46,7 +46,7 @@ if (-not (Test-Path $venvPython)) {
 $req = if ($SkipDev) { 'requirements.txt' } else { 'requirements-dev.txt' }
 Write-Host "Installing $req (needs internet access to PyPI) ..."
 & $venvPython -m pip install --upgrade pip
-& $venvPython -m pip install -r (Join-Path $root "backend\$req") -c (Join-Path $root 'backend\requirements.lock')
+& $venvPython -m pip install -r (Join-Path $root "backend\$req") -c (Join-Path $root 'backend\requirements-lock.txt')
 if ($LASTEXITCODE -ne 0) { Write-Error 'Dependency installation failed. Check your connection or proxy settings.' }
 
 Push-Location (Join-Path $root 'backend')

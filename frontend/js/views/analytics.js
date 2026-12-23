@@ -1,4 +1,4 @@
-import { h, icon, fmtInt, fmtDate, label, clear, errorBanner, emptyState } from "../dom.js";
+import { h, icon, fmtInt, fmtDate, label, fill, errorBanner, emptyState } from "../dom.js";
 import { api, isAbort } from "../api.js";
 import { state } from "../state.js";
 import { barList, lineChart, SEVERITY_TONE, severityLegend } from "../charts.js";
@@ -17,14 +17,14 @@ export async function mount(root, { signal }) {
   const card = (title, ...kids) => h("section", { class: "card stack" }, h("h2", {}, title), ...kids);
 
   async function load() {
-    clear(body).append(loading());
+    fill(body, loading());
     try {
       const a = await api.get("/analytics", { signal, query: f });
       if (!a.totals.scans) {
-        return clear(body).append(h("div", { class: "card" }, emptyState({ iconName: "chart", title: "No scan data in this range", body: "Analytics are computed only from completed scans stored on this computer. Run a scan, or widen the date range.", action: h("button", { class: "btn primary", type: "button", onClick: () => navigate("scan") }, "Run a scan") })));
+        return fill(body, h("div", { class: "card" }, emptyState({ iconName: "chart", title: "No scan data in this range", body: "Analytics are computed only from completed scans stored on this computer. Run a scan, or widen the date range.", action: h("button", { class: "btn primary", type: "button", onClick: () => navigate("scan") }, "Run a scan") })));
       }
       const trend = a.scan_history.map((s) => ({ label: new Date(s.started_at).toLocaleDateString(undefined, { month: "short", day: "numeric" }), value: s.finding_count }));
-      clear(body).append(
+      fill(body,
         h("div", { class: "grid stats" },
           ...[["Repositories", a.totals.repositories], ["Scans", a.totals.scans], ["Findings (latest scan per repo)", a.totals.findings_in_latest_scans], ["High severity", a.totals.high_severity_in_latest_scans]].map(([t, v]) => h("div", { class: "card stat" }, h("div", { class: "top" }, t), h("div", { class: "value" }, fmtInt(v))))),
         h("p", { class: "small muted", style: "margin:8px 0" }, "Distributions use the latest finished scan of each repository. Severity is a rule-category heuristic, not a measured risk score. No overall “quality score” is shown because none is defined."),
@@ -40,11 +40,11 @@ export async function mount(root, { signal }) {
         h("div", { style: "margin-top:16px" }, card("Scan history", h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Started"), h("th", {}, "Status"), h("th", { class: "num" }, "Files"), h("th", { class: "num" }, "Findings"))), h("tbody", {}, ...a.scan_history.slice().reverse().map((s) => h("tr", {}, h("td", {}, fmtDate(s.started_at)), h("td", {}, label(s.status)), h("td", { class: "num" }, fmtInt(s.files_analyzed)), h("td", { class: "num" }, fmtInt(s.finding_count))))))))),
       );
     } catch (err) {
-      if (!isAbort(err)) clear(body).append(errorBanner(err, load));
+      if (!isAbort(err)) fill(body, errorBanner(err, load));
     }
   }
 
-  clear(root).append(
+  fill(root,
     pageHead("Analytics", "Real aggregates over the scans stored on this computer."),
     h("div", { class: "card row", style: "margin-bottom:16px" }, h("label", { class: "field" }, "Repository", repoSel), h("label", { class: "field" }, "From (UTC day)", since), h("label", { class: "field" }, "To (UTC day, inclusive)", until), h("div", { class: "row", style: "align-self:flex-end" }, apply, reset)),
     body,

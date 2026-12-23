@@ -10,4 +10,4 @@ trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$WORK"' EXIT
 for port in 8801 8802; do
   for _ in $(seq 1 60); do curl -sf "http://127.0.0.1:$port/api/v1/health" >/dev/null && break; sleep 0.5; done
 done
-node e2e/e2e.js http://127.0.0.1:8801 http://127.0.0.1:8802 "$WORK/ai/fixture.zip" "$WORK/out"
+node e2e/e2e.js http://127.0.0.1:8801 http://127.0.0.1:8802 "$WORK/ai/fixture.zip" "${E2E_OUT:-$WORK/out}"

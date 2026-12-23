@@ -1,4 +1,4 @@
-import { h, icon, pill, label, fmtDate, toast, copyText, clear, errorBanner, emptyState, withBusy } from "../dom.js";
+import { h, icon, pill, label, fmtDate, toast, copyText, fill, errorBanner, emptyState, withBusy } from "../dom.js";
 import { api, apiUrl, isAbort } from "../api.js";
 import { aiReady, aiUnavailableReason } from "../state.js";
 import { navigate, replaceParams } from "../router.js";
@@ -25,15 +25,15 @@ export async function mount(root, { params, signal }) {
   async function loadList() {
     try {
       const { items } = await api.get("/test-suggestions", { signal, query: { repository_id: repo.id } });
-      clear(listHost).append(items.length
+      fill(listHost, items.length
         ? h("div", { class: "stack" }, ...items.map((t) => h("button", { class: `btn${t.id === selected ? " selected" : ""}`, type: "button", style: "justify-content:flex-start;text-align:left", onClick: () => { selected = t.id; replaceParams("tests", { suggestion: t.id }); loadList(); loadDetail(); } }, h("span", { class: "mono break" }, t.file_path))))
         : h("p", { class: "muted small" }, "No test drafts yet."));
-    } catch (err) { if (!isAbort(err)) clear(listHost).append(errorBanner(err, loadList)); }
+    } catch (err) { if (!isAbort(err)) fill(listHost, errorBanner(err, loadList)); }
   }
 
   async function loadDetail() {
-    if (!selected) return clear(detailHost).append(h("div", { class: "card" }, emptyState({ iconName: "flask", title: "No test draft selected", body: "Generate one with the local AI model (needs Ollama), or open an existing draft from the list." })));
-    clear(detailHost).append(h("div", { class: "skeleton" }));
+    if (!selected) return fill(detailHost, h("div", { class: "card" }, emptyState({ iconName: "flask", title: "No test draft selected", body: "Generate one with the local AI model (needs Ollama), or open an existing draft from the list." })));
+    fill(detailHost, h("div", { class: "skeleton" }));
     try {
       const t = await api.get(`/test-suggestions/${selected}`, { signal });
       const d = t.details || {};
@@ -44,7 +44,7 @@ export async function mount(root, { params, signal }) {
         try { await api.patch(`/test-suggestions/${t.id}`, { test_code: editor.value }); toast("Saved.", "success", 2000); await loadDetail(); }
         catch (err) { toast(err.message, "error", 7000); }
       }));
-      clear(detailHost).append(h("section", { class: "card stack" },
+      fill(detailHost, h("section", { class: "card stack" },
         h("div", { class: "row between" }, h("h2", { class: "mono break" }, t.file_path), h("div", { class: "row" }, pill("not_verified", t.label), pill(t.syntax_valid ? "ok" : "failed", t.syntax_valid ? "Parses as Python" : "Does not parse"))),
         h("div", { class: "banner warn" }, icon("alert"), "These tests are AI-drafted and have never been run. They may fail, test the wrong thing, or need imports adjusted. “Parses as Python” is a syntax check only."),
         h("p", { class: "small muted" }, `Model: ${t.model || "–"} · updated ${fmtDate(t.updated_at)}`),
@@ -57,10 +57,10 @@ export async function mount(root, { params, signal }) {
         d.edge_cases && d.edge_cases.length ? h("div", {}, h("h3", {}, "Edge cases"), h("ul", { style: "margin:4px 0 0;padding-left:18px" }, ...d.edge_cases.map((e) => h("li", { class: "break" }, e)))) : null,
         d.assumptions && d.assumptions.length ? h("div", {}, h("h3", {}, "Assumptions"), h("ul", { style: "margin:4px 0 0;padding-left:18px" }, ...d.assumptions.map((e) => h("li", { class: "break" }, e)))) : null,
       ));
-    } catch (err) { if (!isAbort(err)) clear(detailHost).append(errorBanner(err, loadDetail)); }
+    } catch (err) { if (!isAbort(err)) fill(detailHost, errorBanner(err, loadDetail)); }
   }
 
-  clear(root).append(
+  fill(root,
     pageHead("Test Assistant", "Draft pytest tests for a finding. RepoGuardian never runs them: every draft is labelled “Test generated — not executed.”"),
     aiNotice(state.ai),
     h("div", { class: "side-layout", style: "margin-top:12px" },

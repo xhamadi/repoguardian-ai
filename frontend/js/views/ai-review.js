@@ -1,4 +1,4 @@
-import { h, icon, pill, toast, clear, errorBanner, emptyState, fmtInt, label, copyText } from "../dom.js";
+import { h, icon, pill, toast, clear, fill, errorBanner, emptyState, fmtInt, label, copyText } from "../dom.js";
 import { api, isAbort } from "../api.js";
 import { state, aiReady, aiUnavailableReason, refreshAi } from "../state.js";
 import { navigate, replaceParams } from "../router.js";
@@ -20,7 +20,7 @@ export async function mount(root, { params, signal }) {
 
   const { items } = await api.get(`/scans/${repo.latest_scan_id}/findings`, { signal, query: { sort: "severity", direction: "desc", page_size: 200 } });
   if (!items.length) {
-    clear(root).append(pageHead("AI Review"), h("div", { class: "card" }, emptyState({ iconName: "check", title: "No findings to review", body: "The latest scan produced no findings." })));
+    fill(root, pageHead("AI Review"), h("div", { class: "card" }, emptyState({ iconName: "check", title: "No findings to review", body: "The latest scan produced no findings." })));
     return;
   }
   let finding = items.find((x) => x.id === params.get("finding")) || items[0];
@@ -43,7 +43,7 @@ export async function mount(root, { params, signal }) {
 
   async function drawContext() {
     clear(explainOut);
-    clear(contextHost).append(h("p", { class: "break" }, finding.message), h("p", { class: "mono small muted break" }, `${finding.file_path}:${finding.line} · ${finding.tool} · `, pill(finding.severity)));
+    fill(contextHost, h("p", { class: "break" }, finding.message), h("p", { class: "mono small muted break" }, `${finding.file_path}:${finding.line} · ${finding.tool} · `, pill(finding.severity)));
     try {
       const src = await api.get(`/findings/${finding.id}/source`, { signal });
       contextHost.append(codeExcerpt(src.text, src.first_line, src.line));
@@ -68,8 +68,8 @@ export async function mount(root, { params, signal }) {
     const ok = aiReady();
     const why = aiUnavailableReason();
     [input, sendBtn, explainBtn].forEach((el) => (el.disabled = !ok || !!pending));
-    clear(chipHost).append(...CHIPS.map((c) => h("button", { class: "chip", type: "button", disabled: !ok || !!pending, title: ok ? "" : why, onClick: () => ask(c) }, c)));
-    clear(aiHost).append(aiNotice(state.ai), !ok ? h("button", { class: "btn small", type: "button", style: "margin-top:8px", onClick: async () => { await refreshAi(); drawControls(); } }, icon("refresh", 14), "Re-check AI") : null);
+    fill(chipHost, ...CHIPS.map((c) => h("button", { class: "chip", type: "button", disabled: !ok || !!pending, title: ok ? "" : why, onClick: () => ask(c) }, c)));
+    fill(aiHost, aiNotice(state.ai), !ok ? h("button", { class: "btn small", type: "button", style: "margin-top:8px", onClick: async () => { await refreshAi(); drawControls(); } }, icon("refresh", 14), "Re-check AI") : null);
   }
 
   async function ask(question) {
@@ -110,7 +110,7 @@ export async function mount(root, { params, signal }) {
   input.addEventListener("keydown", (e) => e.key === "Enter" && ask());
   cancelBtn.addEventListener("click", () => pending && pending.abort());
   explainBtn.addEventListener("click", () => withAiBusy(explainBtn, async () => {
-    try { clear(explainOut).append(explanationCard(await api.post("/ai/explain", { finding_id: finding.id }))); }
+    try { fill(explainOut, explanationCard(await api.post("/ai/explain", { finding_id: finding.id }))); }
     catch (err) { toast(err.message, "error", 7000); }
   }).then(drawControls));
 
@@ -128,7 +128,7 @@ export async function mount(root, { params, signal }) {
     if (!isAbort(err)) summaryHost.append(errorBanner(err));
   }
 
-  clear(root).append(
+  fill(root,
     pageHead("AI Review", "Ask a local model about a finding. Answers are unverified suggestions. Only the selected finding's code excerpt is sent, and only to Ollama on this computer."),
     aiHost,
     h("div", { class: "grid two", style: "margin-top:12px" },

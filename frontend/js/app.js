@@ -1,4 +1,4 @@
-import { h, icon, clear, errorBanner, emptyState, toast } from "./dom.js";
+import { h, icon, fill, errorBanner, emptyState, toast } from "./dom.js";
 import { state, subscribe, refreshRepos, refreshSystem, refreshAi, selectRepo, currentRepo, prefs, aiReady } from "./state.js";
 import { parseHash, navigate, hashFor } from "./router.js";
 import { isAbort } from "./api.js";
@@ -60,7 +60,7 @@ function buildShell() {
   const topbar = h("header", { class: "topbar" }, els.menuBtn, els.crumbs, h("span", { class: "spacer" }), els.repoSelect, searchForm, h("button", { class: "btn primary small", type: "button", onClick: () => navigate("scan") }, icon("play", 14), "New scan"), els.scanChip, els.aiChip, els.themeBtn);
   els.main = h("main", { id: "main", tabindex: "-1" });
   els.shell.append(sidebar, h("div", { class: "scrim", onClick: () => els.shell.classList.remove("drawer-open") }), h("div", { class: "main-col" }, topbar, els.main));
-  clear(app).append(els.shell);
+  fill(app, els.shell);
   els.nav.addEventListener("click", () => els.shell.classList.remove("drawer-open"));
 }
 
@@ -83,15 +83,15 @@ export function renderChrome() {
   const { route } = parseHash();
   const active = ROUTES.find((r) => r.path === route) || ROUTES[0];
 
-  clear(els.nav).append(
+  fill(els.nav,
     ...ROUTES.map((r) =>
       h("a", { href: hashFor(r.path), "aria-current": r.path === active.path ? "page" : null, title: r.title }, icon(r.icon), h("span", { class: "label" }, r.title)),
     ),
   );
-  clear(els.crumbs).append(h("span", {}, "RepoGuardian"), h("span", {}, active.title));
+  fill(els.crumbs, h("span", {}, "RepoGuardian"), h("span", {}, active.title));
 
   const repo = currentRepo();
-  clear(els.repoSelect).append(
+  fill(els.repoSelect,
     state.repos.length ? null : h("option", { value: "" }, "No repositories"),
     ...state.repos.map((r) => h("option", { value: r.id, selected: r.id === state.repoId }, r.name)),
   );
@@ -99,8 +99,8 @@ export function renderChrome() {
   els.repoSelect.value = state.repoId || "";
 
   const ai = aiLabel();
-  clear(els.aiChip).append(h("span", { class: `ai-dot ${ai.cls}` }), ai.text);
-  clear(els.footAi).append(h("span", { class: `ai-dot ${ai.cls}` }), h("span", { class: "foot-text" }, ai.text));
+  fill(els.aiChip, h("span", { class: `ai-dot ${ai.cls}` }), ai.text);
+  fill(els.footAi, h("span", { class: `ai-dot ${ai.cls}` }), h("span", { class: "foot-text" }, ai.text));
   els.footVer.textContent = `v${state.system ? state.system.version || "" : ""}`.replace(/^v$/, "");
 
   els.scanChip.className = `status-chip${state.scanRunning ? " running" : ""}`;
@@ -109,7 +109,7 @@ export function renderChrome() {
   const dark = currentTheme() === "dark";
   els.themeBtn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
   els.themeBtn.title = dark ? "Switch to light theme" : "Switch to dark theme";
-  clear(els.themeBtn).append(icon(dark ? "sun" : "moon"));
+  fill(els.themeBtn, icon(dark ? "sun" : "moon"));
   document.title = `${active.title} · RepoGuardian AI`;
 }
 
@@ -122,11 +122,11 @@ async function renderRoute() {
   const def = ROUTES.find((r) => r.path === route);
   renderChrome();
   if (!def) {
-    clear(els.main).append(emptyState({ iconName: "info", title: "Page not found", body: `There is no page called "${route}".`, action: h("a", { class: "btn primary", href: "#/overview" }, "Go to Overview") }));
+    fill(els.main, emptyState({ iconName: "info", title: "Page not found", body: `There is no page called "${route}".`, action: h("a", { class: "btn primary", href: "#/overview" }, "Go to Overview") }));
     return;
   }
   const root = h("div", { class: "view" });
-  clear(els.main).append(root);
+  fill(els.main, root);
   window.scrollTo({ top: 0 });
   try {
     const mod = await def.load();
@@ -135,7 +135,7 @@ async function renderRoute() {
   } catch (err) {
     if (isAbort(err) || token !== navToken) return;
     console.error(err);
-    clear(root).append(errorBanner(err, () => renderRoute()));
+    fill(root, errorBanner(err, () => renderRoute()));
   }
 }
 
@@ -156,7 +156,7 @@ async function boot() {
   if (!window.location.hash) history.replaceState(null, "", "#/overview");
   await Promise.all([refreshRepos(), refreshSystem()]);
   if (state.backendError && state.backendError.code === "network_error") {
-    clear(els.main).append(
+    fill(els.main,
       emptyState({
         iconName: "alert",
         title: "The backend is not running",
