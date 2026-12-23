@@ -1,37 +1,37 @@
-# Limitations and deviations
+# Limitations
 
-## Deviations from the original specification
+## What the results mean
 
-| Spec | What was built | Why |
+- **Only Python is analysed.** Other files are imported but not checked.
+- **Findings are hints.** Some are false positives and real problems are missed. Bandit, for example, reports every `assert`
+  in test files.
+- **Ruff severities are estimates** made by RepoGuardian from the rule category. Bandit's severities are Bandit's own.
+- **Nothing is ever verified by running it.** The checks on a proposed fix look at structure and syntax only. They cannot tell
+  a correct fix from a harmful one that is valid Python.
+- **AI answers are often wrong.** In a small check with `llama3`, 11 of 20 diagnoses and 12 of 20 fixes were correct, and
+  harmless findings were called dangerous. See [evaluation](../evaluation/README.md).
+
+## What it cannot do
+
+- **An archive that contains a symbolic link is refused as a whole.** This is safe, but real projects with links cannot be imported.
+- Files in `venv`, `node_modules`, `.git` and similar folders, and files over 5 MB, are skipped at import. Only their number is shown.
+- Ruff reads UTF-8 only. A Python file in another encoding is listed as "not analysed" by Ruff.
+- Archives over 50 MB, 200 MB unpacked, or 10,000 files are refused.
+- GitHub import works for public repositories only and does not use tokens.
+- One scan at a time, and a running scan cannot be cancelled. Each tool stops after 120 seconds.
+- An AI answer takes one to several minutes on a laptop without a graphics card.
+- Secrets are removed from AI prompts on a best-effort basis; some will be missed.
+- There is no login. It is meant for one person on their own computer.
+- No PDF export of reports, no saved AI conversations, no languages other than Python.
+- **There is no `.exe` or installer.** Only the scripts to build one exist, and they have never been run.
+
+What was and was not tested: [TESTING.md](TESTING.md).
+
+## Differences from the original plan
+
+| Planned | Built | Why |
 | --- | --- | --- |
-| React + TypeScript + Vite + Tailwind + shadcn/ui + Recharts + Monaco | Dependency-free HTML/CSS and ES modules, hand-built SVG charts, `<textarea>` editors | No network to install npm packages; no build step is also simpler for a local tool. No syntax highlighting in editors. |
-| FastAPI | Starlette | FastAPI was not installable offline. There is no auto-generated OpenAPI page ([API.md](API.md) is hand-written). |
-| SQLAlchemy + Alembic | `sqlite3` + numbered SQL migrations | Not installable offline. |
-| httpx | `urllib` | Same. |
-| Python 3.12 | Developed and tested on 3.13.18 | Only version available. `requirements` allow >= 3.12 but 3.12 was never run. |
-| Tables `ai_conversations`, `ai_messages`, `verification_records` | Not created | Chat is in-page only; nothing is verified by execution. |
-| Separate frontend dev server | One server serves API and UI | Simpler; `start-frontend.ps1` just opens the browser. |
-| PDF export | Not built (returns 501; button disabled) | Out of scope for this pass. |
-| Verification of patches/tests | Not built | Would require executing untrusted code in a sandbox. Everything stays "not verified". |
-
-## Known limitations
-
-- **Only Python is analysed.** Other files are imported but ignored by the analyzers.
-- Findings are static-analysis signals. Many are style issues or false positives; some real problems are missed.
-- **Severity is a heuristic** by rule category (Ruff reports no severity). Bandit severities come from Bandit.
-- Fix validation is structural only; it cannot tell a correct fix from a harmful valid-Python edit.
-- AI explanations, fixes and tests come from a small CPU model and are frequently wrong. They are always labelled unverified.
-- AI test drafts are never run. "Parses as Python" is a syntax check, not evidence they pass or test the right thing.
-- A scan cannot be cancelled; it ends on its own at the tool timeout (default 120 s per tool).
-- Files inside `venv`, `node_modules` and similar folders are skipped at import and never scanned; only their number is shown.
-- Ruff reads UTF-8 only. A Python file in another encoding is reported as "not analysed" by Ruff.
-- Ollama cloud models are refused, recognised by name or by Ollama's own listing. This was tested with a stub, not a real one.
-- An AI answer can take minutes on a laptop without a GPU. The default limit is 10 minutes (Settings).
-- One scan at a time. Large repositories are bounded by the import limits; very large ones are rejected, not streamed.
-- Secret redaction in prompts is best-effort.
-- GitHub import: public repositories only, no tokens, and it has never been run against github.com.
-- No authentication, intended for a single local user on a trusted machine.
-- Bandit, real Ollama, Windows and CI are unverified (see [TESTING.md](TESTING.md)).
-- **No `.exe` or installer exists yet.** Only the tooling to build one ([BUILD_EXE.md](BUILD_EXE.md)); the exe would be unsigned (SmartScreen warning) and would not bundle Bandit or Ollama.
-- The built-in review summary is deterministic rule-based text, not an AI "agent".
-- Browser support was tested in Chromium only.
+| React, TypeScript, Vite, Tailwind | Plain HTML, CSS and ES modules | The first version was built without network access. Kept because no build step and no npm packages are easier to audit |
+| FastAPI | Starlette | Same. The [API description](API.md) is therefore written by hand |
+| SQLAlchemy and Alembic | `sqlite3` with numbered migrations | Same |
+| Saved AI conversations, verification records | Not built | Conversations stay in the page, and nothing is ever executed |

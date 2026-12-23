@@ -1,8 +1,7 @@
 # Building and installing the Windows exe
 
-> **Status: not built or run.** The exe, the installer and these scripts could not be produced in the environment this
-> project was developed in (Linux, no PyInstaller, no Inno Setup, no Windows). What exists is the tooling to build them,
-> plus the launcher they package, which was tested on Linux only. Treat the first build on your laptop as the real test.
+> **Status: never built.** Only the build scripts exist. The launcher they package works when started with Python on
+> Windows 11, but it has never run as an exe. Treat the first build as the real test.
 > `build-exe.ps1` ends with a smoke test of the exe it just built, so a broken bundle fails loudly instead of silently.
 
 ## What you get
@@ -27,8 +26,8 @@ Add `-SkipInstaller` to build only the portable folder. For the installer, first
 
 ### B. Build it on GitHub (no Python on your laptop)
 
-Push this repository to **your own** GitHub account (nothing was pushed for you), open the **Actions** tab, choose
-**Build Windows exe**, press **Run workflow**, then download the `RepoGuardian-windows` artifact (installer + portable zip).
+Open the **Actions** tab of your copy of the repository, choose **Build Windows exe**, press **Run workflow**, then download
+the `RepoGuardian-windows` artifact (portable folder).
 The workflow has never run, so expect to fix a thing or two.
 
 ### C. No exe: double-click `Start RepoGuardian.bat`
@@ -39,7 +38,7 @@ Needs Python 3.12+ installed. The first launch creates `.venv` and installs depe
 
 - Bundled: the app, the web UI, database migrations, **Ruff**.
 - **Not bundled: Bandit.** Scans will report Bandit as unavailable (they still run Ruff and the built-in checks).
-- **Not bundled: Ollama / any AI model.** AI stays optional: install Ollama separately and `ollama pull qwen2.5-coder:1.5b`.
+- **Not bundled: Ollama / any AI model.** AI stays optional: install Ollama separately and choose a model in Settings.
 - Your data lives in `%LOCALAPPDATA%\RepoGuardianAI\data` (override with `REPOGUARDIAN_DATA_DIR`). Uninstalling removes the
   program but **keeps that folder**; delete it yourself (or use Settings > Delete all repositories first) to wipe your data.
 

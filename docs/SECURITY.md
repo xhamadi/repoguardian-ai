@@ -1,8 +1,10 @@
 # Security
 
+Found a vulnerability? Please report it privately through **Security > Report a vulnerability** on GitHub, not in a public issue.
+
 RepoGuardian reads code you may not trust, so the design assumes **imported repositories are hostile**. This is a
-description of the controls implemented and tested, plus what remains your responsibility. It is not a security audit and
-it makes no claim that the software is free of vulnerabilities.
+description of the controls and of what remains your responsibility. The project was reviewed and attacked by an AI assistant
+(Claude), see [REVIEW.md](REVIEW.md). That is not a professional security audit.
 
 ## Hard rules
 
@@ -17,7 +19,7 @@ it makes no claim that the software is free of vulnerabilities.
 
 Two passes: validate all metadata, then stream-extract into a `.partial` directory and rename atomically. Rejected: path
 traversal (including backslash forms), absolute and drive-letter paths, symlinks and other special files, encrypted entries,
-Windows reserved names (`CON`, `NUL`, ...), trailing dot/space names, case-insensitive and Unicode-normalised duplicates,
+Windows reserved names (`CON`, `NUL`, `CONIN$`, ...), trailing dot/space names, case-insensitive and Unicode-normalised duplicates,
 file/directory conflicts, excess depth or entry count. Limits are enforced on **actual bytes read**, not declared sizes:
 50 MB archive, 200 MB expanded, 5 MB per file, 50 000 entries, 10 000 files, depth 20, compression ratio 100 (above a 1 MiB floor).
 
@@ -27,7 +29,7 @@ Strict parser: `https://github.com/<owner>/<repo>[/tree/<ref>]` only, ASCII only
 comes from `codeload.github.com`; every redirect hop is re-validated; size is capped, and the download stops after 60 s without data
 or 30 minutes in total; the result must start with the
 ZIP signature and then goes through the same hardened import. Private repositories and tokens are not supported.
-**The download path has only been tested against a local stub server, never against github.com.**
+The error cases are tested against a local server. A real import from github.com was checked by hand.
 
 ## Analyzer execution (`scanner/runner.py`)
 
@@ -81,5 +83,7 @@ cannot be approved. Only approved proposals export a patch.
 - Zero-day bugs in Python's `zipfile`, Ruff or Bandit could be triggered by a malicious archive; keep them updated.
 - Another process or user on the same computer can reach `127.0.0.1:<port>`; do not run on a shared machine.
 - Data is stored unencrypted in the data directory (repositories may contain secrets). Delete data via Settings when done.
+- Bandit is run on RepoGuardian's own code too. Four rules are switched off after reading each place, with the reasons in
+  `backend/pyproject.toml`.
 - Best-effort secret redaction is not a guarantee. Use only a local model for private code.
-- Windows-specific behaviour (file locking, AV interference, path length) is untested.
+- Path length limits and antivirus programs that lock files on Windows have not been tested.

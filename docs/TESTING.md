@@ -1,53 +1,70 @@
 # Testing
 
-> **Latest run, 2026-12-23:** Windows 11, Python 3.14.6, Ruff 0.17.8, Bandit 1.9.4: 431 passed, 4 skipped (symlink rights);
-> browser checks 25 of 26. Details in [REVIEW.md](REVIEW.md), "Status after phase 1". The results below are from an older
-> Linux build and will be rewritten in phase 3 of [PLAN.md](PLAN.md).
+Everything on this page was run and observed. What was not run is listed at the end.
 
-Every result below was produced by actually running the command in the build environment (Linux, Python 3.13.18,
-Starlette 1.7.0, Ruff 0.16.9, Chromium via Playwright). Nothing here was run on Windows, on Python 3.12, or in CI.
+**Last run:** 2026-12-23, Windows 11 Home (10.0.22631), 12 GB RAM, Python 3.14.6, Ruff 0.17.8, Bandit 1.9.4,
+Starlette 1.11.2, Chrome 159. Exact package versions: [requirements.lock](../backend/requirements.lock).
 
-## Backend (pytest)
+| Check | Result |
+| --- | --- |
+| `ruff check` on the backend | Clean |
+| Backend tests (`pytest`) | 457 passed, 0 failed, 4 skipped |
+| Browser checks (`e2e/`) | 29 of 29 |
+| Coverage of `backend/repoguardian`, lines and branches | 92% |
+| `pip-audit` on the pinned versions | No known vulnerabilities |
+| `setup.ps1`, `start-backend.ps1`, `start-frontend.ps1`, `Start RepoGuardian.bat` in a fresh clone, path with a space | Work |
 
+The 4 skipped tests need the right to create symbolic links, which Windows does not give to normal users. They are meant to
+run on Linux in CI.
+
+## Run them yourself
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-tests.ps1         # Ruff + pytest, about 4 minutes
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-tests.ps1 -E2E    # also the browser checks
 ```
-cd backend ; python -m pytest -q      ->  392 passed, 1 skipped
-cd backend ; python -m ruff check .   ->  All checks passed!
-```
 
-The skipped test needs Bandit installed (`bandit is not installed in this environment`), so the Bandit analyzer is tested
-only against recorded-format fixtures, never against a real Bandit.
+The browser checks need Node.js and the `playwright` package. They use Playwright's Chromium, or an installed Chrome or
+Edge if Chromium is missing. Do not run a local AI model at the same time: on 12 GB RAM the tests then time out.
 
-| Area | Tests |
-| --- | ---: |
-| ZIP import hardening (`test_zip_import`) | 42 |
-| GitHub URL parser / downloader against a local stub server | 46 / 21 |
-| Patch creation and validation | 36 |
-| AI client, prompts, schemas (stub Ollama) | 54 |
-| HTTP API (Starlette TestClient) | 41 |
-| Scanner: runner, normalisation, Ruff (real binary), AST, Bandit parser | 10 / 29 / 11 / 9 / 8 |
-| Store, service, review, extras (analytics/settings/reports), CLI | 19 / 14 / 25 / 20 / 3 |
-| Launcher (environment setup, port choice, probe) | 5 |
+## What is real and what is simulated
 
-Real binaries used: Ruff. Stubs: Ollama (`tests/stub_ollama.py`, test-only) and a local HTTP server for the GitHub download.
-Passing against a stub proves the code handles the documented shape, **not** that a real Ollama or GitHub behaves identically.
+| Part | In the automated tests | Also checked by hand with the real thing |
+| --- | --- | --- |
+| Ruff, Bandit | Real programs. A missing Ruff is a failure, not a skip | Yes |
+| `git apply` on exported patches | Real `git` | |
+| Browser | Real Chrome against the real server | |
+| Ollama | A small stub server (`tests/stub_ollama.py`) | Yes: `llama3`, 20 explanations, see [evaluation](../evaluation/README.md) |
+| GitHub download | A local HTTP server | Yes: `pallets/itsdangerous` imported from github.com |
 
-## Browser end-to-end (Playwright, `e2e/`)
+A test against a stub shows that the code handles the expected format. It does not show that the real service behaves the same.
 
-`e2e/serve_e2e.py` starts the real server on a throw-away data directory (once with the stub model, once with AI
-unreachable); `e2e/e2e.js` drives Chromium against it. Run: `bash e2e/run-e2e.sh` (needs `npm i playwright`).
-Result: **see PHASE_STATUS.md for the last recorded run (26 checks).** The checks cover: shell and 10 screens; ZIP upload
-and bad upload; GitHub URL validation; scan with real Ruff and the AST analyzer (Bandit reported unavailable); filters,
-search, detail, review status persistence; hostile repository text rendered inertly; AI explain, fix, diff, approve, patch
-export; manual edit; rejected invalid edit; test draft label and export; AI chat; analytics (single scan shows no fake trend,
-second scan enables it); report downloads; settings and theme persistence; confirmation dialogs; CSRF refusal; mobile layout
-without horizontal scroll; keyboard skip link; no console errors/CSP violations; the AI-unavailable mode.
+## Tests for the security claims
+
+`tests/test_hostile_repo.py` builds repositories that attack the tool and sends them through import and scan with real
+Ruff and Bandit:
+
+- **Hiding code:** 22 hiding places such as `.eggs/`, `dist/`, `.gitignore`, `.bandit`, `noqa` comments and `A.PY`.
+- **Running code:** files such as `setup.py`, `conftest.py` and a fake `bandit.py` that write a marker if they are ever executed.
+- **Crashing the tools:** deeply nested code in seven shapes. Only the file concerned may be lost, and it must be named.
+
+`tests/test_zip_import.py` covers path traversal, links, reserved names, duplicates and zip bombs.
+`tests/test_github_url.py` and `test_github_import.py` cover hostile addresses, redirects and cut-off downloads.
+
+The regression tests were also run against older versions of the code, where they fail as they should.
+Exception: the download-time tests need a setting that the old code did not have.
+
+## Problems the tests found
+
+- Python's own parser can crash the whole process. Parsing now runs in a separate process.
+- One deeply nested file made Ruff crash, and all its results were lost. Only that file is left out now.
+- A regular expression for hiding secrets took 68 seconds on crafted input. Expression and input are now bounded.
+
+The full list is in [REVIEW.md](REVIEW.md).
 
 ## Not tested
 
-- Windows, PowerShell scripts, Python 3.12, GitHub Actions workflows.
-- **The PyInstaller exe and the Inno Setup installer** were never built. The launcher they package was run on Linux (serves the UI, reuses a running instance, falls back to another port) but never frozen.
-- Real Ollama and any real model's behaviour; quality of AI answers.
-- Real Bandit; real downloads from github.com.
-- Full accessibility audit (no axe/screen-reader run; only the keyboard/skip-link/contrast-by-design basics above).
-- Performance with large repositories (limits exist, but no benchmark was run) or on 8 GB RAM hardware.
-- Cancelling AI requests server-side ("Stop waiting" only abandons the response in the browser).
+- Linux and macOS with the current version, and Python 3.12 and 3.13. CI is prepared for Linux and these versions, but has not run yet.
+- The Windows `.exe` and the installer. They have never been built.
+- AI fix proposals and AI test drafts with a real model, and any model other than `llama3`.
+- Firefox and Safari, screen readers, and very large repositories.

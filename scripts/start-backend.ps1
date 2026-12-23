@@ -5,7 +5,7 @@
   The server listens on the loopback address only, so other computers cannot reach it. The web UI is served by the
   same process, so there is nothing else to start: open http://127.0.0.1:<Port>/ in a browser.
   Variables from an optional .env file in the project root are loaded into THIS process only.
-  STATUS: written on Linux and NOT yet run on Windows.
+  STATUS: run on Windows 11.
 #>
 [CmdletBinding()]
 param([int]$Port = 8000)

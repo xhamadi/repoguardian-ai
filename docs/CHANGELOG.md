@@ -19,6 +19,8 @@ Fixes from the review in [REVIEW.md](REVIEW.md):
 - A slow start of Ruff or Bandit on a busy computer is no longer remembered as "unavailable" until the next restart.
 - Browser checks use an installed Chrome or Edge if Playwright's Chromium is missing.
 - Added a small evaluation of the AI explanations, see [evaluation/README.md](../evaluation/README.md).
+- Exact package versions are pinned in `backend/requirements.lock`.
+- Documentation rewritten from what was observed on Windows. PHASE_STATUS was merged into [TESTING.md](TESTING.md).
 - Tests pass on Windows; a missing Ruff is a test failure instead of a skip.
 
 ## 0.1.0 (first build, unreleased)
@@ -30,6 +32,6 @@ Fixes from the review in [REVIEW.md](REVIEW.md):
 - Fix proposals with structural validation, diff review, approve/reject and patch export.
 - JSON and Markdown reports; analytics; settings; data export/clear/delete.
 - Web UI with 10 screens, light/dark themes, responsive layout.
-- PowerShell scripts (unverified on Windows), GitHub Actions workflows (not yet run), MIT license.
+- PowerShell scripts, MIT license.
 - Desktop launcher (`repoguardian.launcher`), `Start RepoGuardian.bat`, and tooling to build a Windows exe/installer (PyInstaller + Inno Setup; **the exe itself has not been built**).
-- Tests: 392 backend tests (1 skipped, needs Bandit) and 26 browser checks.
+- Tests: 392 backend tests and 26 browser checks, run on Linux.

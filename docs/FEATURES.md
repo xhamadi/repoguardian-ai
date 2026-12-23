@@ -1,19 +1,18 @@
 # Features
 
-Status key: **Working** = exercised by automated tests in this repository. **Unverified** = written but not run against the
-real external system. **Not built** = absent.
+Status key: **Working** = exercised by automated tests in this repository. **Not built** = absent.
 
 ## Screens
 
 | Screen | What it does | Status |
 | --- | --- | --- |
 | Overview | Stat cards, severity bars, recent scans, analyzer availability, workflow links. Onboarding state when empty. | Working |
-| Repositories | ZIP drag-and-drop/choose with upload progress, GitHub URL import, list, select, scan, delete (confirm). | ZIP Working. GitHub: URL validation Working; real download Unverified |
+| Repositories | ZIP drag-and-drop/choose with upload progress, GitHub URL import, list, select, scan, delete (confirm). | Working. The real download was checked by hand |
 | New Scan | Pick a repository, start a scan, indeterminate progress with elapsed time, per-analyzer result table, scan history. A running scan cannot be cancelled. | Working |
 | Findings Explorer | Severity/tool/status/file filters with counts, search, sortable columns, pagination, detail panel with highlighted code, review status, copy, export JSON. | Working |
-| AI Review | Chat about one finding with suggestion chips, "stop waiting", structured explanation, rule-based review summary. History is in-page only. | Working against a **stub** model; real Ollama Unverified |
+| AI Review | Chat about one finding with suggestion chips, "stop waiting", structured explanation, rule-based review summary. History is in-page only. | Working. Automated tests use a stub; explanations were also tried with a real `llama3` |
 | Fix Studio | Proposal list, validation checklist, unified or side-by-side diff, manual edit, approve/reject, patch download/copy (approved only). | Working |
-| Test Assistant | AI test drafts, editable, syntax check, copy, download `.py`. Always "Test generated — not executed." | Working against a stub model |
+| Test Assistant | AI test drafts, editable, syntax check, copy, download `.py`. Always "Test generated — not executed." | Working against a stub model, not tried with a real one |
 | Analytics | Totals, severity/tool/rule/file/status distributions, proposal outcomes, trend (needs 2+ scans), date and repository filters. | Working |
 | Reports | Preview, JSON and Markdown download/copy. PDF button is disabled. | Working (PDF Not built) |
 | Settings | Theme, scanner info, AI settings and status, read-only limits, data export, clear history, delete all (typed confirmation). | Working |

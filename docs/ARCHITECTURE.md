@@ -25,7 +25,8 @@ zip + github runners +      Ollama client     reports.py, patching.py
 - **importers/** - `zip_import.py` (two-pass validated extraction), `github_url.py` (strict parser),
   `github_download.py` (streamed download from codeload.github.com with per-hop redirect checks).
 - **scanner/** - `runner.py` runs an external tool safely; `ruff_analyzer.py`, `bandit_analyzer.py` wrap tools;
-  `ast_analyzer.py` is built in; `normalize.py` maps tool output to one `Finding` shape and a severity with a recorded basis.
+  `ast_analyzer.py` is built in; `parsing.py` parses Python files in a child process, because a hostile file can crash
+  Python's parser; `normalize.py` maps tool output to one `Finding` shape and a severity with a recorded basis.
 - **ai/** - `client.py` (loopback-only Ollama client), `prompts.py` (untrusted-text fencing, redaction, bounds),
   `schemas.py` (Pydantic output contracts), `agents.py` (explain / ask / plan_fix / design_tests).
 - **patching.py** - diff creation and the structural validation of proposals.
@@ -59,6 +60,7 @@ nothing is ever verified by execution).
 
 ## Why Starlette and the standard library
 
-The build environment had no network, so FastAPI, SQLAlchemy, Alembic and httpx could not be installed. The code uses
-Starlette (HTTP + static files), Pydantic (validation), `sqlite3` with hand-written migrations, and `urllib` for the
-two outbound clients. This is a deliberate, documented deviation, see [LIMITATIONS](LIMITATIONS.md).
+The first version was built without network access, so FastAPI, SQLAlchemy, Alembic and httpx could not be installed. The
+code uses Starlette (HTTP and static files), Pydantic (validation), `sqlite3` with hand-written migrations, and `urllib` for the
+two outbound clients. This was kept: a tool that reads hostile input is easier to audit with few dependencies. See
+[LIMITATIONS](LIMITATIONS.md).

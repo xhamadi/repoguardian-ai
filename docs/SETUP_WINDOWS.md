@@ -1,12 +1,11 @@
 # Setup on Windows 10/11
 
-> The PowerShell scripts were written on Linux and have **not been run on Windows**. The Python code itself is
-> cross-platform and its test suite passes on Linux; Windows path handling is covered by unit tests that run on any OS
-> (e.g. backslash and drive-letter ZIP entries), but nothing has been exercised on a real Windows machine.
+> Run and checked on Windows 11 with Python 3.14.6, from a fresh clone in a folder with a space in its name.
+> Windows 10 and Python 3.12 and 3.13 have not been tried.
 
 ## Requirements
 
-- Windows 10 or 11, 8 GB RAM, CPU only. No Docker, WSL or administrator rights are needed.
+- Windows 10 or 11. No graphics card, Docker, WSL or administrator rights are needed. 8 GB RAM should be enough without AI; it was tested with 12 GB.
 - **Python 3.12 or newer** from python.org (the `py` launcher or PATH is fine).
 - Internet access to PyPI during setup only. After that the app runs offline (except GitHub imports, if you use them).
 - Optional: [Ollama](https://ollama.com) for local AI. Optional: Node.js 18+ for the browser E2E tests only.
@@ -19,11 +18,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-backend.ps1   
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-frontend.ps1      # opens http://127.0.0.1:8000/
 ```
 
+Or double-click `Start RepoGuardian.bat`: the first start runs the setup, later starts open the app directly.
+
 `-ExecutionPolicy Bypass` affects only that PowerShell process. If you prefer, run `python` commands directly:
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\python -m pip install -r backend\requirements-dev.txt
+.venv\Scripts\python -m pip install -r backend\requirements-dev.txt -c backend\requirements.lock
 cd backend
 ..\.venv\Scripts\python -m repoguardian.cli migrate
 ..\.venv\Scripts\python -m repoguardian.cli serve --port 8000
@@ -33,12 +34,12 @@ There is one server: it serves both the API and the web UI, so `start-frontend.p
 
 ## Optional local AI
 
-```powershell
-ollama pull qwen2.5-coder:1.5b
-```
+Install Ollama and at least one model, and keep Ollama running. **Settings** lists the models you already have; choose one
+with a click. The **AI** chip in the top bar shows `ready`, `model missing`, `unavailable` or `off`; click it to re-check.
 
-Keep Ollama running. The **AI** chip in the top bar shows `ready`, `model missing`, `unavailable` or `off`; click it to
-re-check. On CPU with 8 GB RAM a 1.5B model is usable but slow, and answers are often wrong, so treat them as hints.
+Tested with `llama3` (8B, a download of about 4.7 GB) on 12 GB RAM without a graphics card: about 73 seconds per answer, and several
+minutes for the first one, while the model loads. The default model is the smaller `qwen2.5-coder:1.5b` (about 1 GB). It has not
+been tested. Answers are often wrong, see [evaluation](../evaluation/README.md).
 
 ## Configuration
 

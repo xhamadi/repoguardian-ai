@@ -11,7 +11,7 @@
   this script stops with an error instead of leaving you a broken exe.
   Run for one process only if scripts are blocked:
       powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-exe.ps1
-  STATUS: written on Linux; NEVER RUN on Windows. The launcher it packages was tested on Linux only.
+  STATUS: never run. The launcher it packages works on Windows 11 when started with Python.
 #>
 [CmdletBinding()]
 param(

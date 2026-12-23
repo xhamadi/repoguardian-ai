@@ -14,3 +14,13 @@ select = ["E", "F", "B", "I", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501"]  # long literal fixtures and assertions read better unwrapped
+
+# Bandit on RepoGuardian's own code: bandit -c pyproject.toml -r repoguardian
+# Switched off after reading every place that was reported (2026-12-23):
+[tool.bandit]
+skips = [
+    "B310",  # launcher.py: urlopen with a fixed http://127.0.0.1 address
+    "B404",  # runner.py: subprocess is needed to run Ruff and Bandit
+    "B603",  # runner.py: argument list, no shell, absolute path of the tool
+    "B608",  # store.py: table and column names come from fixed lists, values are parameters
+]

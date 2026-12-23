@@ -1,6 +1,6 @@
 @echo off
 rem Double-click to run RepoGuardian from this folder (needs Python 3.12+ installed; no exe required).
-rem Not yet run on Windows. First launch installs dependencies and needs internet access to PyPI.
+rem First launch installs dependencies and needs internet access to PyPI.
 setlocal
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (

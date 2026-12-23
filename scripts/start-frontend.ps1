@@ -5,7 +5,7 @@
   The UI is plain HTML/CSS/JavaScript served by the backend, so there is no separate frontend server or build step.
   This script only checks that the backend answers and then opens the page. Start the backend first with
   scripts\start-backend.ps1.
-  STATUS: written on Linux and NOT yet run on Windows.
+  STATUS: run on Windows 11.
 #>
 [CmdletBinding()]
 param([int]$Port = 8000)
