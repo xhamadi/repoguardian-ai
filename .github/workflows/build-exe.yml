@@ -1,0 +1,24 @@
+# Manual build of the portable Windows program. build-exe.ps1 starts the result and checks that it works.
+name: Build Windows exe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-exe.ps1 -SkipInstaller
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RepoGuardian-windows
+          path: dist/RepoGuardian
+          if-no-files-found: error
