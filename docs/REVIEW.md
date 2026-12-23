@@ -1,0 +1,195 @@
+# Review before publication
+
+Date: 2026-12-23. Reviewed: the first commit of this repository. Nothing was fixed during the review.
+
+Machine: Windows 11 Home (10.0.22631), 12 GB RAM, Python 3.14.6, Ruff 0.17.8, Bandit 1.9.4, Starlette 1.11.2,
+Chrome 159, Ollama with `llama3:latest`. Labels used below: **observed** means it was run and seen;
+**from code** means it was read but not run.
+
+## Verdict
+
+The base is solid. The app installs, starts, imports from the real GitHub, scans with real Bandit and shows results on
+Windows. ZIP import, URL checks and the local API resisted every attack that was tried, with small exceptions below.
+
+It is **not ready to publish**, for three reasons:
+
+1. On Windows, started as documented, the main analyzer (Ruff) never runs.
+2. The claim that a repository "cannot hide findings" is false.
+3. The documentation describes an older state: CI files that do not exist, and things "never tested" that now are.
+
+## Findings, most important first
+
+### High
+
+**H1. Ruff is never found when the app is started as documented (observed).**
+`setup.ps1` installs Ruff into `.venv\Scripts`, but `ruff_analyzer.py` looks only on `PATH`, and no script activates the
+environment. Every scan reports "ruff executable not found on PATH". Bandit does not have this problem because it falls
+back to `python -m bandit`. The app does show the warning. The test suite hides the problem by skipping 9 Ruff tests.
+With `.venv\Scripts` added to `PATH`, Ruff works and those tests pass.
+
+**H2. An imported repository can hide code from the scanners (observed).**
+README: the repository's own configuration "cannot hide findings". SECURITY.md: "a repository cannot change its own
+analysis". Suppression comments, `ruff.toml` and `pyproject.toml` are indeed ignored. These are not:
+
+| Trick | Ruff | Bandit |
+| --- | --- | --- |
+| Code in `.eggs/` or `.svn/` | hidden | hidden |
+| Code in `dist/`, `_build/`, `.nox/`, `.vscode/`, `.direnv/` | hidden | found |
+| Code in `CVS/` | found | hidden |
+| `.gitignore` containing `*.py`, when the app folder is a git clone | hidden | found |
+| File named `A.PY` | hidden | found |
+
+Confirmed through the API: a ZIP with a `shell=True` call in `.eggs/payload.py` gave "completed", "2 files analysed",
+0 findings and no warning. The cause is the tools' default exclude lists. The wrong "files analysed" number makes it worse.
+Files called `.bandit` and `.ignore` also switch findings off, but the importer happens to drop them.
+
+**H3. One crafted file switches off the built-in checks for the whole repository (observed).**
+An `elif` chain of 1,200 branches raises `RecursionError` in `_max_depth`. The analyzer is reported as failed and all its
+findings for all files are lost. Bandit also could not parse that file. The cause is recursion per `elif`, outside the
+`try` block.
+
+**H4. The test suite fails on Windows (observed).**
+Shipped script: **377 passed, 3 failed, 13 skipped** of 393, in 114 s. The documentation says 392 passed, 1 skipped, about
+7 s (Linux). The 3 failures are in `test_patching.py`: the test helper writes text files, Windows turns `\n` into `\r\n`,
+and the hashes differ. This is a test bug, not an app bug. Skipped: 9 for H1, 4 because symlinks need extra rights on Windows.
+
+### Medium
+
+**M1. Some exported patches are corrupt (observed).** Files containing a form feed or U+2028 give a patch that `git apply`
+refuses ("corrupt patch"), because `str.splitlines()` splits on more than newlines. Files starting with a UTF-8 BOM can
+never get a proposal: validation says they do not parse. From code: the browser editor turns CRLF into LF, so a one-line
+manual edit of a CRLF file would change every line; feeding such text to the patch code gave exactly that diff.
+
+**M2. A ZIP with very many entries costs a lot of memory and time before it is refused (observed).** A 35 MB archive
+with 700,000 entries was rejected correctly, but only after about 400 MB of memory and 28 s (measured with memory tracing
+on, which slows it down). The limit is checked after `zipfile` has loaded every entry.
+
+**M3. AI explain does not work with the default settings on this PC (observed).** See "AI" below. The default model is
+not installed, and with `llama3` the default 120 s limit is too short.
+
+**M4. GitHub imports have a fixed limit of 60 s in total (from code).** On a slow connection, larger repositories will
+fail even while data is arriving. It cannot be changed in Settings. The small test repository took 2 to 3 s.
+
+**M5. The PDF documentation is out of date.** It tells the reader to open the `Code` folder, which no longer exists, and
+gives Linux-only test results. It says "The project did not include screenshots, so the figures in this chapter were taken
+from the running application", which reads as if somebody else wrote it. Its screenshots show Bandit and the AI as
+unavailable and have the scan times removed. The PDF does state that, but such screenshots look weak in a portfolio.
+
+**M6. The screenshots carry provenance metadata from Claude.** All six PNG files contain a signed C2PA record from
+Anthropic, saying that Claude provided the file and may have created or modified it. This is not a secret and not wrong,
+but anyone can read it, while the PDF says "Individual Project" and does not mention AI tools. For an application, state
+openly how AI was used and check each university's rules. Do not just strip the metadata.
+
+**M7. `run-tests.ps1 -E2E` fails if the folder path contains a space (observed for the server start command).**
+`Start-Process` does not quote its arguments, so Python looks for `D:\Projects\RepoGuardian`.
+
+**M8. CI is described but does not exist.** PHASE_STATUS names `.github/workflows/ci.yml`, BUILD_EXE describes a "Build
+Windows exe" workflow, and CHANGELOG lists workflows. There is no `.github` folder.
+
+### Low
+
+- **L1.** Deeply nested JSON (200,000 brackets) gives HTTP 500 instead of 422 (observed). No internals leak.
+- **L2.** The ZIP importer accepts `con .py`, `CONIN$.py` and `COM¹.py` (observed). They were written without harm here.
+- **L3.** The code says "source code never leaves the computer", but Ollama also offers cloud models that are reached
+  through the same local address. The app would not notice if one were chosen (from code, not tested).
+- **L4.** CORS trusts `http://localhost:5173` by default (observed), though the UI does not need it. Any program served on
+  that port could use the API. Better off by default.
+- **L5.** Dependencies are not pinned. This install already uses newer versions than the documented tested ones
+  (Starlette 1.11 against 1.7, Ruff 0.17 against 0.16). No vulnerability audit was run.
+- **L6.** `LICENSE` and the installer name "RepoGuardian AI contributors" rather than the author.
+- **L7.** One symlink in an archive rejects the whole import. That is safe, but real projects that contain symlinks
+  cannot be imported, and the README does not say so.
+- **L8.** Old comments: `github_url.py` says the download is "not implemented"; many files say "never run on Windows".
+- **L9.** `/api/v1/settings` returns the full data folder path, which contains the Windows user name. Only visible
+  locally, but watch for it in screenshots.
+- **L10.** Bandit reports every `assert` in test files: 57 of the 68 findings in the test repository. True, but noisy.
+
+## What was run
+
+| Check | Result |
+| --- | --- |
+| `scripts\setup.ps1` | Works. Its health report already shows Ruff as missing (H1) |
+| `scripts\start-backend.ps1` | Works |
+| `scripts\run-tests.ps1` | Ruff passes with 1 warning about a comment; pytest **377 passed, 3 failed, 13 skipped** |
+| Ruff-dependent test files with Ruff on `PATH` | 25 of 25 passed |
+| Browser checks (`e2e`), installed Chrome, Ruff on `PATH`, stub AI | **25 of 26**. The failing check wrongly expects Bandit to be missing |
+| Launcher (`repoguardian.launcher`) | Works: reuses a running instance, starts on another port |
+| Import `pallets/itsdangerous` from the real GitHub | Works: 45 files |
+| Scan, started as documented | "Completed with warnings": Ruff unavailable, Bandit 68, built-in 0 |
+| Scan, Ruff on `PATH` | "Completed": Ruff 0, Bandit 68, built-in 0 |
+| Real Bandit 1.9.4 | Works. Its output matches the parser; its skipped test now passes |
+| Reports | JSON and Markdown work; PDF returns 501 as documented |
+| AI explain | Fails with the default settings; works with `llama3` and a 600 s limit |
+
+### AI
+
+All with one finding: Bandit B324, SHA-1 in `itsdangerous/signer.py`. No model was downloaded.
+
+1. Default settings: failed with a clear message, because `qwen2.5-coder:1.5b` is not installed.
+2. Model set to the installed `llama3:latest`, default limit of 120 s: failed with "Ollama did not answer within 120s".
+   This included loading the model, with about 4 GB of RAM free.
+3. Same model, limit raised to 600 s: **worked in 218 s**, partly helped by the model already being loaded in step 2.
+   The answer matched the schema and carried the "unverified" label.
+
+Quality of that one answer: correct but generic ("SHA1 is weak, use SHA256"). It missed the important context, that
+SHA-1 is used here inside HMAC, where its known collision weakness matters much less, and that changing the default
+would invalidate existing signatures. One answer is not an evaluation.
+
+## Claims compared with reality
+
+| Claim | Where | Verdict |
+| --- | --- | --- |
+| Repository configuration and comments "cannot hide findings" | README, UI, SECURITY, PDF | **False** (H2) |
+| Scans with Ruff | README | **Not true on Windows as shipped** (H1) |
+| 392 passed, 1 skipped | TESTING, PHASE_STATUS, PDF | Linux only. Different on Windows (H4) |
+| 26 of 26 browser checks | TESTING, PDF | 25 of 26 with Bandit installed |
+| GitHub Actions workflows written | PHASE_STATUS, CHANGELOG, BUILD_EXE | **False**: not in the repository (M8) |
+| Approved fixes export a patch | README | True for normal files, corrupt for some (M1) |
+| "Files analysed" count | UI, reports | **Misleading**: counts files the tools skipped (H2) |
+| Imported code is never executed | README, SECURITY, PDF | Held: 11 booby-trapped files, none ran |
+| Path traversal, links, special files, bombs rejected | README, SECURITY | Held in every case tried; see M2 and L2 |
+| Listens on 127.0.0.1 only | README, SECURITY | Held: not reachable on the network address |
+| Ollama address cannot be changed from the UI or API | README, SECURITY | Held; see L3 |
+| Works fully without AI | README | Held |
+| Severity is a heuristic, AI output is unverified, no PDF export | several | Accurate and well stated |
+| Windows, Bandit, Ollama and GitHub untested | README and docs | **Outdated**: tested in this review |
+
+The documentation is unusually honest about its limits. The problems are two untrue statements and old status notes.
+
+### Still not tested
+
+`Start RepoGuardian.bat` by double-click, first-run setup through it, and `start-frontend.ps1`; the exe and installer
+builds; Python 3.12 and 3.13; Linux in this review; the default AI model; AI fix and test drafts with a real model; large
+repositories; screen readers; symlink tests on Windows.
+
+## Security review of the tool
+
+| Area | What was tried | Result |
+| --- | --- | --- |
+| Zip slip | `../`, `..\`, absolute, drive letter, UNC, alternate streams, trailing dots, case duplicates | All rejected, nothing written outside |
+| Links and special files | Symlink and FIFO entries | Rejected |
+| Zip bombs | 100 MB single file, 300 files of 1 MB, forged size header | Rejected, no leftovers |
+| Entry flood | 700,000 entries | Rejected late (M2) |
+| SSRF through GitHub import | 11 hostile URLs: other hosts, credentials, ports, `file:`, look-alike letters | All rejected. Redirect checks: existing tests against a local server pass |
+| Patch target path | `..`, absolute, drive, streams, junction to outside | Nothing outside the repository could be reached. The app never writes a patch to disk |
+| Running imported code | `setup.py`, `conftest.py`, `sitecustomize.py`, fake `bandit.py`, `json.py` and others | None executed |
+| DNS rebinding | Foreign `Host` headers | Rejected |
+| Cross-site requests | POST without the client header, foreign origin, foreign preflight | Rejected |
+| Static files | 8 traversal attempts | 404 |
+| SQL | Bandit flags 7 places in `store.py` | Read each kind: values are parameters, names come from fixed lists |
+| Script injection in the UI | Search for `innerHTML` and similar; browser check with hostile text | None used; text stays text |
+| Prompt injection | Not tested with a real model | The model has no tools and nothing is applied automatically |
+
+There is no login, by design: any program running on the same computer can use the API. This is documented.
+
+This was a review by one AI assistant (Claude) with self-written probes. It is not a professional security audit.
+
+## Secrets, personal data and files
+
+- **No real secrets found** by pattern search and by reading the configuration. Strings such as `ghp_abcdef...` and
+  `AKIAIOSFODNN7EXAMPLE` in the tests are fake examples. A secret scanner may still flag them.
+- No `.env` file exists. `.env`, `.venv/` and `backend/data/` are ignored by git.
+- No e-mail address, Windows user name or local path in the tracked text files.
+- The PDF contains the author's name in its text and metadata, which looks intended.
+- The PNG files contain the metadata described in M6.
+- Commits use the GitHub noreply address. The global git identity was not changed.
