@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RepoGuardian AI: review Python code you do not trust</title>
+  <meta name="description" content="RepoGuardian AI is an open-source, local review tool for Python repositories. It scans code without running it and can ask a local AI model for explanations.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html">RepoGuardian AI</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="index.html" aria-current="page">Overview</a></li>
+          <li><a href="example.html">Example report</a></li>
+          <li><a href="screenshots.html">Screenshots</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="https://github.com/xhamadi/repoguardian-ai">Source code on GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+<h1>RepoGuardian AI: review Python code you do not trust</h1>
+    <p class="lead">
+      RepoGuardian AI scans a Python repository on your own computer <strong>without ever running its code</strong>, lets you
+      decide on every finding, and can ask a <strong>local</strong> AI model for explanations.
+    </p>
+    <div class="actions">
+      <a class="button" href="https://github.com/xhamadi/repoguardian-ai#run-it-locally">How to run it locally</a>
+      <a class="button secondary" href="example.html">See an example report</a>
+    </div>
+    <p class="muted">This page is a static showcase. The tool itself runs on your own computer.</p>
+
+    <h2>The problem</h2>
+    <p>You found a useful Python project, or somebody sent you one. What is in it? Three things make that hard to answer:</p>
+    <ul>
+      <li><strong>The repository can work against you.</strong> Many tools obey settings inside the project they check. A folder
+        name or a <code># nosec</code> comment is enough to hide code from them.</li>
+      <li><strong>Scanner output is a flat list.</strong> Real bugs, style remarks and false alarms look the same.</li>
+      <li><strong>AI assistants usually run in the cloud.</strong> For private code, sending it away is often not allowed.</li>
+    </ul>
+
+    <h2>What it does</h2>
+    <ol>
+      <li><strong>Imports</strong> a ZIP file or a public GitHub repository. Hostile archives are refused.</li>
+      <li><strong>Scans</strong> with Ruff, Bandit and three built-in structure checks. The repository's own settings cannot hide
+        an imported file.</li>
+      <li><strong>Shows</strong> each finding with its code, so that you can decide: confirmed, false positive, accepted risk or
+        fixed.</li>
+      <li><strong>Explains</strong> a finding with a local Ollama model, if you want. Every answer is marked as unverified.</li>
+      <li><strong>Proposes fixes</strong> as a diff. You approve or reject, and export a patch. Your files are never changed.</li>
+    </ol>
+
+    <h2>Demo</h2>
+    <figure>
+      <video controls preload="metadata" width="1280" height="720" aria-describedby="demo-description">
+        <source src="media/demo.mp4" type="video/mp4">
+        Your browser cannot play this video. <a href="media/demo.mp4">Download the demo video (MP4)</a>.
+      </video>
+      <figcaption>A real review of the public repository Bottle on a laptop, with the local model llama3. The wait for the model is
+        shown much faster than it was. The video has no sound.</figcaption>
+    </figure>
+    <details>
+      <summary>Text description of the demo video</summary>
+      <div id="demo-description">
+        <ol>
+          <li>The address of a GitHub repository is typed in, and the repository is imported.</li>
+          <li>A scan is started. A table shows for each tool how many files it read and what it found.</li>
+          <li>A finding about <code>eval</code> is opened, with its code. The local model is asked to explain it, and the answer
+            appears with the note that it is unverified.</li>
+          <li>Another finding is fixed without the model, by editing the code. The change is shown as a diff with six structural checks and is approved.</li>
+          <li>Finally the report is opened.</li>
+        </ol>
+      </div>
+    </details>
+
+    <h2 id="architecture">How it works</h2>
+    <figure class="diagram">
+      <div class="diagram-scroll" tabindex="0" role="region" aria-label="Diagram (scrolls sideways on small screens)">
+      <svg viewBox="0 0 980 250" role="img" aria-labelledby="arch-title arch-desc" xmlns="http://www.w3.org/2000/svg">
+        <title id="arch-title">How RepoGuardian AI works</title>
+        <desc id="arch-desc">A ZIP file or a public GitHub repository is imported; every entry is checked. Ruff, Bandit and the
+          structure checks scan the files in separate processes. Findings are stored in SQLite and reviewed in the browser, where
+          a person decides and exports a patch or a report. On request, a redacted excerpt goes to an Ollama model on the same
+          computer.</desc>
+        <defs>
+          <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path class="arrow" d="M0,0 L10,5 L0,10 z"/>
+          </marker>
+        </defs>
+        <rect class="box" x="10" y="80" width="140" height="64" rx="8"/>
+        <text x="80" y="107" text-anchor="middle">ZIP or GitHub</text>
+        <text class="small" x="80" y="127" text-anchor="middle">not trusted</text>
+        <rect class="box" x="190" y="80" width="140" height="64" rx="8"/>
+        <text x="260" y="107" text-anchor="middle">Import</text>
+        <text class="small" x="260" y="127" text-anchor="middle">checks every entry</text>
+        <rect class="box" x="370" y="55" width="170" height="114" rx="8"/>
+        <text x="455" y="80" text-anchor="middle">Scan</text>
+        <text class="small" x="455" y="103" text-anchor="middle">Ruff</text>
+        <text class="small" x="455" y="123" text-anchor="middle">Bandit</text>
+        <text class="small" x="455" y="143" text-anchor="middle">structure checks</text>
+        <text class="small" x="455" y="161" text-anchor="middle">separate processes</text>
+        <rect class="box" x="580" y="80" width="170" height="64" rx="8"/>
+        <text x="665" y="107" text-anchor="middle">Review in browser</text>
+        <text class="small" x="665" y="127" text-anchor="middle">127.0.0.1 only</text>
+        <rect class="box" x="790" y="80" width="180" height="64" rx="8"/>
+        <text x="880" y="107" text-anchor="middle">Your decision</text>
+        <text class="small" x="880" y="127" text-anchor="middle">patch or report</text>
+        <rect class="box llm" x="540" y="198" width="250" height="44" rx="8"/>
+        <text x="665" y="225" text-anchor="middle">Ollama, on this computer</text>
+        <path class="edge" d="M150 112 H188" marker-end="url(#arrowhead)"/>
+        <path class="edge" d="M330 112 H368" marker-end="url(#arrowhead)"/>
+        <path class="edge" d="M540 112 H578" marker-end="url(#arrowhead)"/>
+        <path class="edge" d="M750 112 H788" marker-end="url(#arrowhead)"/>
+        <path class="edge dashed" d="M650 144 V196" marker-end="url(#arrowhead)"/>
+        <path class="edge dashed" d="M682 198 V146" marker-end="url(#arrowhead)"/>
+      </svg>
+      </div>
+      <figcaption>Dashed lines: only when you ask for an explanation. Answers must match a strict schema.</figcaption>
+    </figure>
+
+    <h2>Results at a glance</h2>
+    <ul class="grid">
+      <li class="card"><span class="stat">22 of 22</span> places tried to hide code from the scanners no longer work. Several did in the
+        first version.</li>
+      <li class="card"><span class="stat">457</span> backend tests passed on Windows 11 (4 skipped), and 30 of 30 browser checks.</li>
+      <li class="card"><span class="stat">11 of 20</span> AI diagnoses by llama3 were correct, 4 partly correct and 5 wrong.
+        <span class="muted">It called every false alarm dangerous. This is why its answers never take effect on their own.</span></li>
+    </ul>
+    <p>Methods and limits: <a href="https://github.com/xhamadi/repoguardian-ai/blob/main/docs/TESTING.md">testing</a> and
+      <a href="https://github.com/xhamadi/repoguardian-ai/blob/main/evaluation/README.md">AI evaluation</a>. An AI assistant wrote and graded the evaluation cases.</p>
+
+    <h2>How AI tools were used</h2>
+    <p>I designed and directed the project, and I reviewed and tested it. An AI coding assistant (Claude) wrote much of the code and
+      the screenshots.</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>RepoGuardian AI is open source under the MIT License, by Hammad Hassan.
+        <a href="https://github.com/xhamadi/repoguardian-ai">Source code on GitHub</a>.</p>
+      <p>Related project: <a href="https://xhamadi.github.io/accessagent/">AccessAgent</a>, an AI accessibility auditor. It checked these
+        four pages on 23 December 2026 and found no issues. The check used automatic rules and the keyboard, without its AI part.
+        Automatic checks find only some problems.</p>
+    </div>
+  </footer>
+</body>
+</html>

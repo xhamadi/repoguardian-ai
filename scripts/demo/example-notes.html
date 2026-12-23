@@ -1,0 +1,31 @@
+    <h2>A fix, from finding to patch</h2>
+    <p>Ruff rule B009: <code>getattr</code> with a fixed name is no safer than normal access. For this example, an AI
+      assistant (Claude) edited the code, read the diff, approved it and exported the patch. RepoGuardian never applies a fix; the
+      exported patch was accepted by <code>git apply</code>.</p>
+<pre tabindex="0"><code>--- a/bottle.py
++++ b/bottle.py
+@@ -3455,7 +3455,7 @@
+         server_cls = self.options.get('server_class', WSGIServer)
+
+         if ':' in self.host:  # Fix wsgiref for IPv6 addresses.
+-            if getattr(server_cls, 'address_family') == socket.AF_INET:
++            if server_cls.address_family == socket.AF_INET:
+
+                 class server_cls(server_cls):
+                     address_family = socket.AF_INET6</code></pre>
+
+    <h2>What the local AI said, and where it was wrong</h2>
+    <p>The model <code>llama3</code> explained three findings on a laptop without a graphics card, in 108 to 250 seconds each. The
+      comments on the right were written by an AI assistant (Claude) after reading the code.</p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="AI answers table (scrolls sideways on small screens)">
+      <table>
+        <caption>Three real answers, shortened</caption>
+        <thead><tr><th scope="col">Finding</th><th scope="col">The model said</th><th scope="col">Comment</th></tr></thead>
+        <tbody>
+          <tr><td>B324, SHA-1 in <code>static_file</code></td><td>SHA-1 is weak; use SHA-256.</td><td><strong>Misleading.</strong> The hash only makes a cache label (ETag). It protects nothing, so the finding is a false positive.</td></tr>
+          <tr><td>B307, <code>eval</code> in <code>load</code></td><td><code>eval</code> can run any code; use <code>ast.literal_eval</code>.</td><td><strong>Partly right.</strong> The risk is real if the text comes from outside, but the suggested fix would break the function, which has to look up names.</td></tr>
+          <tr><td>B301, <code>pickle</code> in cookies</td><td>Untrusted data can run code; use JSON.</td><td><strong>Partly right.</strong> It missed that the data is only loaded after its signature has been checked.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>This is why every answer is marked as unverified, and why a person decides.</p>

@@ -4,8 +4,37 @@ Date: 2026-12-23. Reviewed: the first commit of this repository. Nothing was fix
 
 ## Needs Hammad
 
-- Check the grades in [evaluation/README.md](../evaluation/README.md). They were given by an AI assistant (Claude).
-- Check each university's rules on AI tools before you submit the project (M6).
+Decisions and steps that only the author can take:
+
+1. **Read the texts written in your name**: the README, the site, and the PDF, which says "I" in many places.
+2. **Check the grades** in [evaluation/README.md](../evaluation/README.md). An AI assistant (Claude) gave them.
+3. **Check each university's rules on AI tools** (M6).
+4. **Check chapter 3 of the PDF** (SonarQube, Snyk, Semgrep, CodeQL). Its text comes from the first version; its facts were not checked again.
+5. **Create the GitHub repository and push**, when you want to. All links expect the name `xhamadi/repoguardian-ai`. Then:
+   - Settings > Pages > Source: "GitHub Actions".
+   - Settings > Security: switch on private vulnerability reporting, which [SECURITY.md](SECURITY.md) refers to.
+   - Watch the first CI run. **No workflow has ever run**, so expect something to fix. Add the CI badge after the first green run.
+6. **Merge the branch `link-repoguardian` in AccessAgent** and push it, after this site is online. Before that, its link would be dead.
+7. Optional: run "Build Windows exe" under Actions. The exe has never been built.
+
+## Status after phases 3 to 6 (2026-12-23, same machine)
+
+| Finding | Now |
+| --- | --- |
+| M5 | The PDF was corrected and exported again. It now has an [HTML source](documentation/index.html) |
+| M6 | README, site and PDF say how AI was used. No metadata was removed: the old pictures are unchanged in `docs/Screenshots` |
+| M8 | Workflows exist now, but have never run |
+| L5 | Versions pinned in `backend/requirements-lock.txt`; `pip-audit` found no known vulnerabilities |
+| L6 | "Hammad Hassan" in `LICENSE` and the installer script |
+| L7, L10 | Not changed, but listed in [LIMITATIONS.md](LIMITATIONS.md) |
+| L8 | Outdated notes removed. The start scripts and `Start RepoGuardian.bat` were run from a fresh clone |
+| L9 | Not changed. The published screenshots and reports contain no Windows user name |
+
+New problem found while taking screenshots, fixed: the Overview page printed the word "null" when the AI was ready. A browser check now
+looks for this on every screen (30 checks in total).
+
+The four pages of the showcase in `site/` were checked with AccessAgent on a local server: 0 issues, 4 of 4 pages, axe-core rules and
+keyboard check, without its AI part. Automatic checks find only some accessibility problems. The site has not been published yet.
 
 ## Status after phase 1 (2026-12-23, same machine)
 

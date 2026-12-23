@@ -187,6 +187,8 @@ async function video(browser) {
   });
   fs.mkdirSync(path.dirname(VIDEO), { recursive: true });
   fs.writeFileSync(VIDEO, Buffer.from(data, "base64"));
+  const [length, expected] = [require("./fix-mp4.js").fixDuration(VIDEO), schedule.length / FPS];
+  if (Math.abs(length - expected) > 2) throw new Error(`the video has ${length} s instead of ${expected} s`);
   console.log(`${VIDEO}: ${(fs.statSync(VIDEO).size / 1e6).toFixed(1)} MB`);
 }
 

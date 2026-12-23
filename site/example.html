@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Example report - RepoGuardian AI</title>
+  <meta name="description" content="A real report by RepoGuardian AI for the public repository Bottle.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html">RepoGuardian AI</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="example.html" aria-current="page">Example report</a></li>
+          <li><a href="screenshots.html">Screenshots</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="https://github.com/xhamadi/repoguardian-ai">Source code on GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+<h1>Example report</h1>
+    <p class="lead">RepoGuardian AI reviewed <a href="https://github.com/bottlepy/bottle">bottlepy/bottle</a> on 23 December 2026.</p>
+    <p>The reviewed project is <a href="https://github.com/bottlepy/bottle">Bottle</a>, a Python web framework by Marcel
+      Hellkamp and contributors, published under the MIT License. <strong>The findings are hints from static analysis tools, not confirmed vulnerabilities in Bottle.</strong> The
+      decisions in the last column were made for this example by an AI assistant (Claude).</p>
+
+    <h2>Findings by severity</h2>
+    <ul class="grid">
+      <li class="card"><span class="stat">4</span> high</li>
+      <li class="card"><span class="stat">7</span> medium</li>
+      <li class="card"><span class="stat">80</span> low</li>
+      <li class="card"><span class="stat">5</span> info</li>
+    </ul>
+
+    <h2>What each tool read</h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Tools table (scrolls sideways on small screens)">
+      <table>
+        <caption>All 30 Python files, scanned in 5 seconds</caption>
+        <thead><tr><th scope="col">Tool</th><th scope="col">Version</th><th scope="col" class="num">Files read</th><th scope="col" class="num">Findings</th></tr></thead>
+        <tbody>
+          <tr><td>ruff</td><td>0.17.8</td><td class="num">30 of 30</td><td class="num">72</td></tr>
+          <tr><td>bandit</td><td>1.9.4</td><td class="num">30 of 30</td><td class="num">18</td></tr>
+          <tr><td>rg-ast</td><td>1</td><td class="num">30 of 30</td><td class="num">6</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>High and medium findings</h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Findings table (scrolls sideways on small screens)">
+      <table>
+        <caption>11 of 96 findings; the full report has the rest</caption>
+        <thead><tr><th scope="col">Severity</th><th scope="col">Rule</th><th scope="col">Place</th><th scope="col">Message</th><th scope="col">Decision</th></tr></thead>
+        <tbody>
+          <tr><td>high</td><td>bandit B324</td><td><code>bottle.py:2803</code></td><td>Use of weak SHA1 hash for security. Consider usedforsecurity=False</td><td>false positive</td></tr>
+          <tr><td>high</td><td>bandit B412</td><td><code>bottle.py:3427</code></td><td>Consider possible security implications associated with CGIHandler module.</td><td>open</td></tr>
+          <tr><td>high</td><td>bandit B412</td><td><code>bottle.py:3433</code></td><td>Consider possible security implications associated with wsgiref.handlers.CGIHandler module.</td><td>open</td></tr>
+          <tr><td>high</td><td>bandit B701</td><td><code>bottle.py:4110</code></td><td>By default, jinja2 sets autoescape to False. Consider using autoescape=True or use the select_autoescape function to mitigate XSS vulnerabilities.</td><td>open</td></tr>
+          <tr><td>medium</td><td>bandit B301</td><td><code>bottle.py:1184</code></td><td>Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.</td><td>accepted risk</td></tr>
+          <tr><td>medium</td><td>bandit B301</td><td><code>bottle.py:3019</code></td><td>Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.</td><td>accepted risk</td></tr>
+          <tr><td>medium</td><td>bandit B307</td><td><code>bottle.py:3802</code></td><td>Use of possibly insecure function - consider using safer ast.literal_eval.</td><td>accepted risk</td></tr>
+          <tr><td>medium</td><td>bandit B702</td><td><code>bottle.py:4072</code></td><td>Mako templates allow HTML/JS rendering by default and are inherently open to XSS attacks. Ensure variables in all templates are properly sanitized via the &#x27;n&#x27;, &#x27;h&#x27; or &#x27;x&#x27; flags (depending on context). For example, to HTML escape the variable &#x27;data&#x27; do ${ data |h }.</td><td>open</td></tr>
+          <tr><td>medium</td><td>bandit B702</td><td><code>bottle.py:4074</code></td><td>Mako templates allow HTML/JS rendering by default and are inherently open to XSS attacks. Ensure variables in all templates are properly sanitized via the &#x27;n&#x27;, &#x27;h&#x27; or &#x27;x&#x27; flags (depending on context). For example, to HTML escape the variable &#x27;data&#x27; do ${ data |h }.</td><td>open</td></tr>
+          <tr><td>medium</td><td>bandit B102</td><td><code>bottle.py:4193</code></td><td>Use of exec detected.</td><td>accepted risk</td></tr>
+          <tr><td>medium</td><td>bandit B307</td><td><code>test/test_route.py:68</code></td><td>Use of possibly insecure function - consider using safer ast.literal_eval.</td><td>open</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><a href="media/bottle-report.md">Full report (Markdown)</a>, <a href="media/bottle-report.json">full report (JSON)</a>, as
+      exported by the app.</p>
+
+    <h2>A fix, from finding to patch</h2>
+    <p>Ruff rule B009: <code>getattr</code> with a fixed name is no safer than normal access. For this example, an AI
+      assistant (Claude) edited the code, read the diff, approved it and exported the patch. RepoGuardian never applies a fix; the
+      exported patch was accepted by <code>git apply</code>.</p>
+<pre tabindex="0"><code>--- a/bottle.py
++++ b/bottle.py
+@@ -3455,7 +3455,7 @@
+         server_cls = self.options.get('server_class', WSGIServer)
+
+         if ':' in self.host:  # Fix wsgiref for IPv6 addresses.
+-            if getattr(server_cls, 'address_family') == socket.AF_INET:
++            if server_cls.address_family == socket.AF_INET:
+
+                 class server_cls(server_cls):
+                     address_family = socket.AF_INET6</code></pre>
+
+    <h2>What the local AI said, and where it was wrong</h2>
+    <p>The model <code>llama3</code> explained three findings on a laptop without a graphics card, in 108 to 250 seconds each. The
+      comments on the right were written by an AI assistant (Claude) after reading the code.</p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="AI answers table (scrolls sideways on small screens)">
+      <table>
+        <caption>Three real answers, shortened</caption>
+        <thead><tr><th scope="col">Finding</th><th scope="col">The model said</th><th scope="col">Comment</th></tr></thead>
+        <tbody>
+          <tr><td>B324, SHA-1 in <code>static_file</code></td><td>SHA-1 is weak; use SHA-256.</td><td><strong>Misleading.</strong> The hash only makes a cache label (ETag). It protects nothing, so the finding is a false positive.</td></tr>
+          <tr><td>B307, <code>eval</code> in <code>load</code></td><td><code>eval</code> can run any code; use <code>ast.literal_eval</code>.</td><td><strong>Partly right.</strong> The risk is real if the text comes from outside, but the suggested fix would break the function, which has to look up names.</td></tr>
+          <tr><td>B301, <code>pickle</code> in cookies</td><td>Untrusted data can run code; use JSON.</td><td><strong>Partly right.</strong> It missed that the data is only loaded after its signature has been checked.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>This is why every answer is marked as unverified, and why a person decides.</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>RepoGuardian AI is open source under the MIT License, by Hammad Hassan.
+        <a href="https://github.com/xhamadi/repoguardian-ai">Source code on GitHub</a>.</p>
+      <p>Related project: <a href="https://xhamadi.github.io/accessagent/">AccessAgent</a>, an AI accessibility auditor. It checked these
+        four pages on 23 December 2026 and found no issues. The check used automatic rules and the keyboard, without its AI part.
+        Automatic checks find only some problems.</p>
+    </div>
+  </footer>
+</body>
+</html>
