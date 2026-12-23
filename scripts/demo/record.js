@@ -33,7 +33,14 @@ async function manualFix(page, from, to) {
   await box.waitFor();
   const text = await box.inputValue();
   if (text.split(from).length !== 2) throw new Error(`expected exactly one ${from}`);
-  await box.fill(text.replace(from, to));
+  // Select the old text and type over it. fill() would replace the whole file, which takes too long for a large one.
+  await box.evaluate((el, [start, end]) => {
+    el.focus();
+    el.setSelectionRange(start, end);
+    el.scrollTop = (el.value.slice(0, start).split("\n").length - 8) * parseFloat(getComputedStyle(el).lineHeight);
+  }, [text.indexOf(from), text.indexOf(from) + from.length]);
+  await sleep(1000);
+  await page.keyboard.insertText(to);
   await sleep(1200);
   await page.click("button:has-text('Create proposal')");
   await page.waitForSelector("table.diff");
@@ -93,7 +100,7 @@ async function video(browser) {
   await page.click("input[type=url]");
   await page.keyboard.type(REPO, { delay: 45 });
   await sleep(500);
-  await page.click("text=Import from GitHub");
+  await page.click("button:has-text('Import from GitHub')");
   await page.waitForSelector("table td strong:text('bottle')", { timeout: 120000 });
   await sleep(2000);
   mark("import", 8);
@@ -108,19 +115,22 @@ async function video(browser) {
   await openFinding(page, "eval", "B307");
   await sleep(2500);
   mark("finding");
-  await page.click("button:has-text('Explain with AI')");
+  const dry = Boolean(process.env.DRY_RUN); // everything except the AI model, to try the script quickly
+  if (!dry) await page.click("button:has-text('Explain with AI')");
   await sleep(2000);
   mark("ask");
-  await page.waitForSelector("text=Potential impact", { timeout: 600000 });
-  const waited = segments.length && now() - start;
+  if (!dry) await page.waitForSelector("text=Potential impact", { timeout: 600000 });
+  const waited = now() - start;
   mark("model", 4);
-  await page.locator("text=Potential impact").first().scrollIntoViewIfNeeded();
+  if (!dry) await page.locator("text=Potential impact").first().scrollIntoViewIfNeeded();
   await sleep(5000);
   mark("answer");
   await openFinding(page, "getattr", "B009");
   await sleep(1500);
   await manualFix(page, "getattr(server_cls, 'address_family')", "server_cls.address_family");
-  await sleep(2500);
+  await sleep(1500);
+  await page.locator("table.diff").scrollIntoViewIfNeeded();
+  await sleep(3000);
   await page.click("button:has-text('Approve')");
   await page.waitForSelector("a:has-text('Download patch')");
   await sleep(2500);

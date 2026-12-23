@@ -69,12 +69,12 @@ The files are written and their commands were tried on Windows, but **no workflo
 
 ## Phase 5: Professional README
 
-- [ ] One-sentence summary, a real screenshot, the problem, what it does, how to run it in three commands.
-- [ ] New screenshots from the running app on Windows with a real public repository, Ruff and Bandit both working,
+- [x] One-sentence summary, a real screenshot, the problem, what it does, how to run it in three commands.
+- [x] New screenshots from the running app on Windows with a real public repository, Ruff and Bandit both working,
       dates visible, and at least one real AI explanation. Use a neutral data folder, because Settings shows its path.
-- [ ] A short demo GIF, an architecture diagram in Mermaid, and a results table with links to the evidence.
-- [ ] A "Security design" section with the attacks tested and the results. This is the strongest part of the project.
-- [ ] A "Limitations" section, kept short and honest.
+- [x] A short demo GIF, an architecture diagram in Mermaid, and a results table with links to the evidence.
+- [x] A "Security design" section with the attacks tested and the results. This is the strongest part of the project.
+- [x] A "Limitations" section, kept short and honest.
 
 ## Phase 6: GitHub Pages showcase, like AccessAgent's
 

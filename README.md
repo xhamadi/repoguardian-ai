@@ -6,6 +6,13 @@
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
+**Showcase:** [xhamadi.github.io/repoguardian-ai](https://xhamadi.github.io/repoguardian-ai/): a demo video, an example report,
+screenshots and the security design. The showcase is a static site; the tool itself runs [on your own computer](#run-it-locally).
+
+![Demo: a GitHub repository is imported and scanned, a finding is explained by a local model, a fix is reviewed and approved](docs/demo.gif)
+
+*A real review of the public repository [Bottle](https://github.com/bottlepy/bottle) (MIT). The wait for the model is shown faster than it was.*
+
 ## The problem
 
 You found a useful Python project, or somebody sent you one. Before you use it, you want to know what is in it. Three things
@@ -28,6 +35,13 @@ make that harder than it should be:
 6. **Reports** as Markdown or JSON, and shows statistics over your scans.
 
 It works fully without AI. It only analyses Python.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/findings-dark.png">
+  <img src="docs/images/findings.png" alt="Findings Explorer: filters, a list of findings and the code of the selected finding">
+</picture>
+
+*Findings are hints from the tools, not confirmed vulnerabilities in Bottle.*
 
 ## How it works
 
@@ -69,6 +83,8 @@ Measured on 2026-12-23 on a Windows 11 laptop with Python 3.14.6.
 **What the AI numbers mean:** the model explains well-known problems correctly, but it called every false alarm dangerous.
 Its answer is no evidence that a finding is real. This is why nothing it writes takes effect without your decision.
 The check is small, and an AI assistant wrote and graded the cases.
+
+A complete example, including where the AI was wrong: [example report](https://xhamadi.github.io/repoguardian-ai/example.html).
 
 ## Security design
 

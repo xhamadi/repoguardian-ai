@@ -105,9 +105,13 @@ const ok = (v, msg) => { if (!v) throw new Error(msg || "assertion failed"); };
 
   await check("GitHub import validates the URL (invalid URL shows an error, no network used)", async () => {
     await go("repositories");
+    await page.reload(); // the check above leaves its own error on the page
+    await page.waitForSelector("input[type=url]");
+    eq(await page.locator(".banner.danger").count(), 0, "no error before the import");
     await page.fill("input[type=url]", "http://github.com/owner/repo");
-    await page.click("text=Import from GitHub");
+    await page.click("button:has-text('Import from GitHub')");
     await page.waitForSelector(".banner.danger", { timeout: 10000 });
+    ok(/https/i.test(await page.textContent(".banner.danger")), await page.textContent(".banner.danger"));
   });
 
   await check("scan runs against the real analyzers and shows per-analyzer status", async () => {
