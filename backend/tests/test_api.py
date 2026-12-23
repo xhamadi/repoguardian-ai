@@ -104,7 +104,20 @@ def test_unexpected_host_headers_are_rejected(api):
     assert rebinding.get("/api/v1/health").status_code == 400
 
 
-def test_cors_allows_only_the_configured_origin(api):
+def test_cors_allows_no_other_origin_by_default(api):
+    reply = api.get("/api/v1/health", headers={"Origin": "http://localhost:5173"})
+    assert "access-control-allow-origin" not in reply.headers
+
+
+def test_extremely_nested_json_is_a_client_error(api):
+    body = "[" * 200_000 + "]" * 200_000
+    err(api.post("/api/v1/scans", content=body, headers={"Content-Type": "application/json"}), 422, "invalid_json")
+
+
+def test_cors_allows_only_the_configured_origin(tmp_path):
+    _, service = build(tmp_path)
+    service.settings.frontend_origin = "http://localhost:5173"
+    api = TestClient(create_app(service=service), base_url="http://localhost", headers={"X-RepoGuardian-Client": "1"})
     ok = api.get("/api/v1/health", headers={"Origin": "http://localhost:5173"})
     assert ok.headers["access-control-allow-origin"] == "http://localhost:5173"
     evil = api.get("/api/v1/health", headers={"Origin": "https://evil.example"})

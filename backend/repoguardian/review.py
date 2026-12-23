@@ -29,6 +29,7 @@ from repoguardian.core.util import new_id, utcnow_iso
 from repoguardian.patching import (
     read_excerpt,
     read_source_text,
+    restore_file_format,
     sha256_hex,
     splice_lines,
     validate_proposed_change,
@@ -216,7 +217,13 @@ class ReviewService:
 
     def create_manual_proposal(self, finding_id: str, proposed_content: str) -> dict[str, Any]:
         """A person supplies the full replacement for the finding's file. No AI involved."""
-        return self._store_proposal(self._finding(finding_id), proposed_content, source="manual", model=None, details={})
+        finding = self._finding(finding_id)
+        try:
+            original, _ = read_source_text(self._root_for_repo(finding["repository_id"]), finding["file_path"])
+            proposed_content = restore_file_format(original, proposed_content)
+        except PatchInvalid:
+            pass  # unreadable target: validation below reports it
+        return self._store_proposal(finding, proposed_content, source="manual", model=None, details={})
 
     def _store_proposal(
         self, finding: dict[str, Any], proposed: str, *, source: str, model: str | None, details: dict[str, Any]

@@ -2,7 +2,7 @@ import { h, icon, pill, toast, clear, errorBanner, emptyState, fmtInt, label, co
 import { api, isAbort } from "../api.js";
 import { state, aiReady, aiUnavailableReason, refreshAi } from "../state.js";
 import { navigate, replaceParams } from "../router.js";
-import { pageHead, requireRepo, noScanState, aiNotice } from "./common.js";
+import { pageHead, requireRepo, noScanState, aiNotice, watchAi, withAiBusy } from "./common.js";
 import { explanationCard, codeExcerpt } from "./explain.js";
 
 const CHIPS = [
@@ -84,14 +84,21 @@ export async function mount(root, { params, signal }) {
     cancelBtn.hidden = false;
     drawChat();
     drawControls();
+    const stopWatching = watchAi((text) => {
+      slot.text = text;
+      const live = chatHost.lastElementChild; // update in place: redrawing every second would spam screen readers
+      if (finding.id === target.id && live && live.firstChild) live.firstChild.textContent = text;
+    });
     try {
       const r = await api.post("/ai/ask", { finding_id: target.id, question }, { signal: pending.signal });
+      stopWatching();
       slot.text = r.answer.answer;
       slot.meta = `Limitations: ${r.answer.confidence_limitations}\n${r.disclaimer} Model: ${r.model}`;
     } catch (err) {
       slot.text = isAbort(err) ? "Stopped waiting. The local model may still be working in the background, but its answer will be discarded." : `Could not get an answer: ${err.message}`;
       slot.meta = isAbort(err) ? "" : err.code || "";
     } finally {
+      stopWatching();
       pending = null;
       cancelBtn.hidden = true;
       if (finding.id === target.id) drawChat();
@@ -102,12 +109,10 @@ export async function mount(root, { params, signal }) {
   sendBtn.addEventListener("click", () => ask());
   input.addEventListener("keydown", (e) => e.key === "Enter" && ask());
   cancelBtn.addEventListener("click", () => pending && pending.abort());
-  explainBtn.addEventListener("click", async () => {
-    explainBtn.disabled = true;
+  explainBtn.addEventListener("click", () => withAiBusy(explainBtn, async () => {
     try { clear(explainOut).append(explanationCard(await api.post("/ai/explain", { finding_id: finding.id }))); }
     catch (err) { toast(err.message, "error", 7000); }
-    finally { drawControls(); }
-  });
+  }).then(drawControls));
 
   // The rule-based review summary needs no AI, so this screen is useful even when the model is offline.
   const summaryHost = h("section", { class: "card" }, h("h2", {}, "Review summary (rule-based, no AI)"));

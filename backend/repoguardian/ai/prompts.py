@@ -14,6 +14,8 @@ import re
 import secrets
 from typing import Any
 
+from repoguardian.core.util import source_lines
+
 SYSTEM_TEMPLATE = (
     "You are a careful code-review assistant inside RepoGuardian AI.\n"
     "Rules:\n"
@@ -59,7 +61,7 @@ def bound_text(text: str, max_chars: int) -> str:
     Done BEFORE redaction so regex work is bounded by the budget, and so a secret is not
     cut in half at the boundary (a trailing partial line is dropped when the text is cut).
     """
-    text = "\n".join(line[:_MAX_LINE_CHARS] for line in text.splitlines())
+    text = "\n".join(line.rstrip("\r\n")[:_MAX_LINE_CHARS] for line in source_lines(text))
     if len(text) <= max_chars:
         return text
     cut = text[:max_chars]

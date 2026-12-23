@@ -1,14 +1,11 @@
 """Bandit integration.
 
-NOTE: this build was developed in an environment where Bandit was not
-installed. `parse_bandit_output` is unit-tested against a hand-written fixture
-in Bandit's documented JSON shape, and the command line below follows Bandit's
-documented options, but neither has been exercised against a real Bandit run.
-See docs/PHASE_STATUS.md.
-
-Bandit is executed with an empty temporary directory as cwd and no config flag,
-so repository-provided Bandit configuration is not loaded. ``--ignore-nosec``
-(default) stops ``# nosec`` comments from hiding findings.
+Bandit runs with an empty temporary directory as cwd and with configuration files
+written by RepoGuardian, so nothing in the repository can configure it:
+  * ``--ini`` names our own file; otherwise Bandit searches the target for ``.bandit``.
+  * ``-x`` replaces Bandit's default exclude list, which skips ``.eggs``, ``CVS`` and others.
+  * ``include`` covers ``.pyi`` and upper-case suffixes, which Bandit skips by default.
+``--ignore-nosec`` (default) stops ``# nosec`` comments from hiding findings.
 """
 
 from __future__ import annotations
@@ -16,19 +13,22 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
-import shutil
 import sys
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
-from repoguardian.scanner.base import Analyzer, AnalyzerOutput, ScanContext
+from repoguardian.scanner.base import Analyzer, AnalyzerOutput, ScanContext, coverage
 from repoguardian.scanner.models import AnalyzerResult, Finding, ToolInfo
 from repoguardian.scanner.normalize import clip, relative_posix, severity_for_bandit
-from repoguardian.scanner.runner import ToolUnavailable, run_tool
+from repoguardian.scanner.runner import ToolUnavailable, find_tool, run_tool
 
 _VERSION_RE = re.compile(r"bandit\s+(\d+\.\d+\S*)", re.IGNORECASE)
 _AUTO = object()
+_INI = b"[bandit]\n"
+_CONFIG = b'include: ["*.[pP][yY]", "*.[pP][yY][iI]"]\n'
+# Must not be empty (Bandit would fall back to its defaults). '<' cannot occur in an imported path.
+_EXCLUDE_NOTHING = "<exclude-nothing>"
 
 
 def parse_bandit_output(stdout: bytes, root: Path) -> tuple[list[Finding], int, int]:
@@ -73,6 +73,14 @@ def parse_bandit_output(stdout: bytes, root: Path) -> tuple[list[Finding], int, 
     return findings, outside, parse_errors
 
 
+def files_covered(stdout: bytes, root: Path) -> set[str]:
+    """Files Bandit read and parsed, taken from its per-file metrics and its error list."""
+    data = json.loads(stdout.decode("utf-8"))
+    read = {relative_posix(name, root) for name in data.get("metrics") or {} if name != "_totals"}
+    failed = {relative_posix(e.get("filename"), root) for e in data.get("errors") or []}
+    return {name for name in read - failed if name}
+
+
 class BanditAnalyzer(Analyzer):
     name = "bandit"
 
@@ -87,7 +95,7 @@ class BanditAnalyzer(Analyzer):
             return None
         if command is not _AUTO:
             return list(command)  # type: ignore[arg-type]
-        exe = shutil.which("bandit")
+        exe = find_tool("bandit")
         if exe:
             return [str(Path(exe).resolve())]
         if importlib.util.find_spec("bandit") is not None:
@@ -128,9 +136,12 @@ class BanditAnalyzer(Analyzer):
         if ctx.limits.ignore_inline_suppressions:
             argv.append("--ignore-nosec")
 
-        with tempfile.TemporaryDirectory() as cwd:
+        with tempfile.TemporaryDirectory() as cwd, tempfile.TemporaryDirectory() as config_dir:
+            ini, config = Path(config_dir) / "empty.ini", Path(config_dir) / "config.yaml"
+            ini.write_bytes(_INI)
+            config.write_bytes(_CONFIG)
             res = run_tool(
-                argv,
+                [*argv, "-x", _EXCLUDE_NOTHING, "--ini", str(ini), "-c", str(config)],
                 cwd=Path(cwd),
                 timeout_s=ctx.limits.tool_timeout_s,
                 max_output_bytes=ctx.limits.max_tool_output_bytes,
@@ -147,6 +158,7 @@ class BanditAnalyzer(Analyzer):
             )
         try:
             findings, outside, parse_errors = parse_bandit_output(res.stdout, ctx.root)
+            covered = files_covered(res.stdout, ctx.root)
         except (ValueError, TypeError, AttributeError):
             tail = res.stderr.decode("utf-8", "replace")[-300:].strip()
             return AnalyzerOutput.without_findings(
@@ -164,5 +176,6 @@ class BanditAnalyzer(Analyzer):
                 tool=self.name, status="ok", version=info.version,
                 detail="; ".join(notes) or None,
                 finding_count=len(findings), duration_ms=res.duration_ms,
+                **coverage(ctx.python_files, covered),
             ),
         )

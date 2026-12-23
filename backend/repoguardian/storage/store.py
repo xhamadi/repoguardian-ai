@@ -149,6 +149,11 @@ class Store:
             row = conn.execute(f"{self._REPO_SELECT} WHERE r.id = ?", (repo_id,)).fetchone()
         return self._repo_dict(row) if row else None
 
+    def file_paths(self, repo_id: str) -> list[str]:
+        with self._conn() as conn:
+            rows = conn.execute("SELECT path FROM repository_files WHERE repository_id = ?", (repo_id,)).fetchall()
+        return [r["path"] for r in rows]
+
     def delete_repository(self, repo_id: str) -> bool:
         with self._tx() as conn:
             return conn.execute("DELETE FROM repositories WHERE id = ?", (repo_id,)).rowcount > 0

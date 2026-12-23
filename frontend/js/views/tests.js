@@ -2,7 +2,7 @@ import { h, icon, pill, label, fmtDate, toast, copyText, clear, errorBanner, emp
 import { api, apiUrl, isAbort } from "../api.js";
 import { aiReady, aiUnavailableReason } from "../state.js";
 import { navigate, replaceParams } from "../router.js";
-import { pageHead, requireRepo, aiNotice } from "./common.js";
+import { pageHead, requireRepo, aiNotice, withAiBusy } from "./common.js";
 import { state } from "../state.js";
 
 export async function mount(root, { params, signal }) {
@@ -17,7 +17,7 @@ export async function mount(root, { params, signal }) {
   }
   const findingSel = h("select", { "aria-label": "Finding to write tests for", style: "width:100%" }, ...findings.map((x) => h("option", { value: x.id, selected: x.id === params.get("finding") }, `${x.severity.toUpperCase()} · ${x.rule_id} · ${x.file_path}:${x.line}`)));
   const genBtn = h("button", { class: "btn primary", type: "button", disabled: !aiReady() || !findings.length, title: aiReady() ? "" : aiUnavailableReason() }, icon("sparkles", 16), "Generate test draft (AI)");
-  genBtn.addEventListener("click", () => withBusy(genBtn, "Drafting…", async () => {
+  genBtn.addEventListener("click", () => withAiBusy(genBtn, async () => {
     try { const t = await api.post("/ai/suggest-tests", { finding_id: findingSel.value }); selected = t.id; await loadList(); await loadDetail(); }
     catch (err) { toast(err.message, "error", 8000); }
   }));

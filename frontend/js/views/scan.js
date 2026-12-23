@@ -2,11 +2,11 @@ import { h, icon, pill, fmtDate, fmtDuration, fmtInt, errorBanner, clear } from 
 import { api, isAbort } from "../api.js";
 import { state, notify, refreshRepos, selectRepo } from "../state.js";
 import { navigate } from "../router.js";
-import { pageHead, requireRepo } from "./common.js";
+import { pageHead, requireRepo, coverageText, missedFilesBanner } from "./common.js";
 
-function analyzerTable(rows) {
-  return h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Analyzer"), h("th", {}, "Status"), h("th", { class: "num" }, "Findings"), h("th", {}, "Detail"))),
-    h("tbody", {}, ...rows.map((a) => h("tr", {}, h("td", {}, a.tool, a.version ? h("span", { class: "muted small" }, ` v${a.version}`) : null), h("td", {}, pill(a.status === "ok" ? "ok" : a.status === "unavailable" ? "info" : "failed", a.status)), h("td", { class: "num" }, fmtInt(a.finding_count)), h("td", { class: "break small muted" }, a.detail || ""))))));
+function analyzerTable(rows, total) {
+  return h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Analyzer"), h("th", {}, "Status"), h("th", { class: "num" }, "Files analysed"), h("th", { class: "num" }, "Findings"), h("th", {}, "Detail"))),
+    h("tbody", {}, ...rows.map((a) => h("tr", {}, h("td", {}, a.tool, a.version ? h("span", { class: "muted small" }, ` v${a.version}`) : null), h("td", {}, pill(a.status === "ok" ? "ok" : a.status === "unavailable" ? "info" : "failed", a.status)), h("td", { class: "num" }, coverageText(a, total)), h("td", { class: "num" }, fmtInt(a.finding_count)), h("td", { class: "break small muted" }, a.detail || ""))))));
 }
 
 export async function mount(root, { signal }) {
@@ -49,8 +49,9 @@ export async function mount(root, { signal }) {
       h("div", { class: "row between" }, h("h2", {}, "Scan result"), pill(scan.status)),
       scan.error ? h("div", { class: "banner danger", role: "alert" }, icon("alert"), scan.error) : null,
       scan.truncated ? h("div", { class: "banner warn" }, icon("alert"), "The finding limit was reached, so the list is truncated.") : null,
-      h("dl", { class: "kv" }, h("dt", {}, "Files analysed"), h("dd", {}, fmtInt(scan.files_analyzed)), h("dt", {}, "Findings"), h("dd", {}, fmtInt(scan.finding_count)), h("dt", {}, "Duration"), h("dd", {}, fmtDuration(scan.duration_ms)), h("dt", {}, "Inline suppressions"), h("dd", {}, scan.config.ignore_inline_suppressions ? "Ignored (noqa / nosec do not hide findings)" : "Honoured")),
-      analyzerTable(scan.analyzers),
+      h("dl", { class: "kv" }, h("dt", {}, "Python files found"), h("dd", {}, fmtInt(scan.files_analyzed)), h("dt", {}, "Findings"), h("dd", {}, fmtInt(scan.finding_count)), h("dt", {}, "Duration"), h("dd", {}, fmtDuration(scan.duration_ms)), h("dt", {}, "Inline suppressions"), h("dd", {}, scan.config.ignore_inline_suppressions ? "Ignored (noqa / nosec do not hide findings)" : "Honoured")),
+      missedFilesBanner(scan.analyzers),
+      analyzerTable(scan.analyzers, scan.files_analyzed),
       scan.analyzers.some((a) => a.status !== "ok") ? h("p", { class: "small muted" }, "One or more analyzers did not run, so this result is incomplete. See the detail column.") : null,
       h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onClick: () => navigate("findings") }, icon("list", 16), "Inspect findings"), h("button", { class: "btn", type: "button", onClick: () => navigate("reports") }, icon("file", 16), "Open report")));
   }

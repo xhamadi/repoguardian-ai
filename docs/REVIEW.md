@@ -2,6 +2,31 @@
 
 Date: 2026-12-23. Reviewed: the first commit of this repository. Nothing was fixed during the review.
 
+## Status after phase 1 (2026-12-23, same machine)
+
+The rest of this document describes the state **before** the fixes. Fixed since then, each checked by running it:
+
+| Finding | Now |
+| --- | --- |
+| H1 | Started with `start-backend.ps1`, the app finds Ruff 0.17.8 and Bandit 1.9.4 |
+| H2 | None of 22 hiding places (folders, `.PY`, `.pyi`, odd names) hides code from Ruff or Bandit. The `.eggs/` example gives 3 findings instead of 0. Files a tool cannot read are listed |
+| H3 | An `elif` chain of 3,000 branches no longer affects other files |
+| H4 | `run-tests.ps1`: Ruff clean, pytest **431 passed, 0 failed, 4 skipped** (all four need symlink rights) |
+| M1 | 8 kinds of files patched exactly by real `git apply` |
+| M2 | 700,000 entries refused in 0.15 s with 39 MB, before 28 s and about 400 MB |
+| M3 | Default limit 10 minutes, installed models offered in Settings, progress shown. With `llama3` and the default limit, a real explanation arrived through the UI in 241 s (about 157 s loading, 83 s answering). It was again correct but generic |
+| M4 | Stops after 60 s without data or 30 minutes in total. Tested with a local slow server, not on a slow real connection |
+| M7 | `run-tests.ps1 -E2E` starts its servers from a path with a space |
+| L1, L2, L4 | Fixed, with tests |
+| L3 | Cloud models are refused. Tested with a stub only, not with a real cloud model |
+
+Found and fixed on the way: an archive with an undecodable entry name, and a download that was cut off early, are now
+rejected cleanly.
+
+Still open: browser checks are **25 of 26**, because one check wrongly expects Bandit to be missing (phase 2). M5, M6, M8 and
+L5 to L10 are unchanged. Files inside `venv`, `node_modules` and similar folders are skipped at import by design, and only
+their number is shown. Not tested: Linux, Python 3.12 and 3.13.
+
 Machine: Windows 11 Home (10.0.22631), 12 GB RAM, Python 3.14.6, Ruff 0.17.8, Bandit 1.9.4, Starlette 1.11.2,
 Chrome 159, Ollama with `llama3:latest`. Labels used below: **observed** means it was run and seen;
 **from code** means it was read but not run.

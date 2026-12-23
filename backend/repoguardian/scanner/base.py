@@ -5,9 +5,12 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from repoguardian.core.config import ScanLimits
 from repoguardian.scanner.models import AnalyzerResult, AnalyzerStatus, Finding, ToolInfo
+
+MAX_MISSED_EXAMPLES = 20
 
 
 @dataclass
@@ -38,6 +41,16 @@ class AnalyzerOutput:
                 tool=tool, status=status, version=version, detail=detail, duration_ms=duration_ms
             ),
         )
+
+
+def coverage(expected: list[str], analyzed: set[str]) -> dict[str, Any]:
+    """AnalyzerResult fields comparing the files a tool read with the files it was supposed to read."""
+    missed = [f for f in expected if f not in analyzed]
+    return {
+        "files_analyzed": len(expected) - len(missed),
+        "files_missed": len(missed),
+        "missed_examples": missed[:MAX_MISSED_EXAMPLES],
+    }
 
 
 class Analyzer(ABC):

@@ -4,20 +4,24 @@ Ruff is run with ``--isolated`` so no ``ruff.toml`` / ``pyproject.toml`` inside
 the imported repository can change which rules run or which files are skipped.
 ``--ignore-noqa`` (default) stops ``# noqa`` comments in the repository from
 silently hiding findings.
+
+Ruff is given an explicit list of files instead of the repository folder. When it
+walks a folder it skips names such as ``dist`` or ``.eggs`` and anything matched
+by ``.gitignore``, which would let a repository hide code. Afterwards Ruff is
+asked which files it covers, and any difference is reported.
 """
 
 from __future__ import annotations
 
 import json
 import re
-import shutil
 import tempfile
 from pathlib import Path
 
-from repoguardian.scanner.base import Analyzer, AnalyzerOutput, ScanContext
+from repoguardian.scanner.base import Analyzer, AnalyzerOutput, ScanContext, coverage
 from repoguardian.scanner.models import AnalyzerResult, Finding, ToolInfo
 from repoguardian.scanner.normalize import clip, relative_posix, severity_for_ruff
-from repoguardian.scanner.runner import ToolUnavailable, run_tool
+from repoguardian.scanner.runner import ToolUnavailable, find_tool, run_tool
 
 _VERSION_RE = re.compile(r"(\d+\.\d+\.\d+\S*)")
 
@@ -76,9 +80,9 @@ class RuffAnalyzer(Analyzer):
     def probe(self) -> ToolInfo:
         if self._info is not None:
             return self._info
-        exe = self._requested or shutil.which("ruff")
+        exe = self._requested or find_tool("ruff")
         if not exe:
-            info = ToolInfo(name=self.name, available=False, detail="ruff executable not found on PATH")
+            info = ToolInfo(name=self.name, available=False, detail="ruff is not installed (pip install ruff)")
         else:
             exe = str(Path(exe).resolve())
             try:
@@ -98,10 +102,16 @@ class RuffAnalyzer(Analyzer):
         info = self.probe()
         if not info.available:
             return AnalyzerOutput.without_findings(self.name, "unavailable", info.detail)
+        if not ctx.python_files:  # without any path Ruff would scan its working directory
+            return AnalyzerOutput(
+                findings=[],
+                result=AnalyzerResult(tool=self.name, status="ok", version=info.version, files_analyzed=0),
+            )
         argv = [
             info.executable,
             "check",
             "--isolated",
+            "--no-respect-gitignore",
             "--no-cache",
             "--output-format",
             "json",
@@ -111,11 +121,19 @@ class RuffAnalyzer(Analyzer):
         ]
         if ctx.limits.ignore_inline_suppressions:
             argv.append("--ignore-noqa")
-        argv.append(str(ctx.root))
 
-        with tempfile.TemporaryDirectory() as cwd:
+        with tempfile.TemporaryDirectory() as cwd, tempfile.TemporaryDirectory() as args_dir:
+            # One path per line in an argument file: thousands of paths do not fit on a Windows command line.
+            args_file = Path(args_dir) / "files.txt"
+            args_file.write_bytes("\n".join(str(ctx.root / rel) for rel in ctx.python_files).encode("utf-8"))
             res = run_tool(
-                argv,
+                [*argv, f"@{args_file}"],
+                cwd=Path(cwd),
+                timeout_s=ctx.limits.tool_timeout_s,
+                max_output_bytes=ctx.limits.max_tool_output_bytes,
+            )
+            listing = run_tool(
+                [info.executable, "check", "--isolated", "--no-respect-gitignore", "--show-files", f"@{args_file}"],
                 cwd=Path(cwd),
                 timeout_s=ctx.limits.tool_timeout_s,
                 max_output_bytes=ctx.limits.max_tool_output_bytes,
@@ -143,11 +161,15 @@ class RuffAnalyzer(Analyzer):
                 self.name, "failed", "could not parse ruff output",
                 version=info.version, duration_ms=res.duration_ms,
             )
+        covered = {relative_posix(line, ctx.root) for line in listing.stdout.decode("utf-8", "replace").split("\n")}
+        # E902: Ruff could not read the file at all (for example, it is not UTF-8).
+        covered -= {f.file_path for f in findings if f.rule_id == "E902"}
         detail = f"{outside} result(s) outside the repository were ignored" if outside else None
         return AnalyzerOutput(
             findings=findings,
             result=AnalyzerResult(
                 tool=self.name, status="ok", version=info.version, detail=detail,
                 finding_count=len(findings), duration_ms=res.duration_ms,
+                **coverage(ctx.python_files, covered),
             ),
         )

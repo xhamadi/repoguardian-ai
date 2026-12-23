@@ -11,12 +11,28 @@ cwd-relative configuration discovery.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
+import sys
+import sysconfig
 import threading
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+
+
+def find_tool(name: str) -> str | None:
+    """Locate an analyzer: first next to the running Python, then on PATH.
+
+    The scripts start the server with the virtual environment's python.exe without activating the
+    environment, so tools installed there are usually not on PATH.
+    """
+    filename = f"{name}.exe" if os.name == "nt" else name
+    for folder in (sysconfig.get_path("scripts"), os.path.dirname(sys.executable)):
+        if folder and os.path.isfile(os.path.join(folder, filename)):
+            return os.path.join(folder, filename)
+    return shutil.which(name)
 
 
 class ToolUnavailable(Exception):

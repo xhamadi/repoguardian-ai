@@ -31,12 +31,20 @@ STATIC_LIMITATIONS = [
 ]
 
 
+def _missed_note(analyzer: dict) -> str:
+    examples = analyzer.get("missed_examples") or []
+    more = ", ..." if analyzer["files_missed"] > len(examples) else ""
+    return f"{analyzer['tool']} could not analyse {analyzer['files_missed']} Python file(s): {', '.join(examples)}{more}."
+
+
 def _limitations(scan: dict, proposals: list, explanations: list) -> list[str]:
     notes = list(STATIC_LIMITATIONS)
     for analyzer in scan.get("analyzers", []):
         if analyzer.get("status") != "ok":
             detail = f": {analyzer['detail']}" if analyzer.get("detail") else ""
             notes.append(f"{analyzer['tool']} did not run ({analyzer['status']}){detail}. Its findings are absent.")
+        elif analyzer.get("files_missed"):
+            notes.append(_missed_note(analyzer))
     if scan.get("truncated"):
         notes.append(f"Findings were capped at {scan['config'].get('max_findings')}; more may exist.")
     if proposals:
@@ -62,6 +70,7 @@ def _review_summary(findings: list[dict], proposals: list[dict], scan: dict) -> 
         for a in scan.get("analyzers", [])
         if a.get("status") != "ok"
     ]
+    concerns += [_missed_note(a) for a in scan.get("analyzers", []) if a.get("status") == "ok" and a.get("files_missed")]
     approved = [p for p in proposals if p["status"] == "approved"]
     unverified = [
         f"Approved proposal {p['id'][:8]} for {p['file_path']} has not been executed or tested." for p in approved
@@ -207,16 +216,17 @@ def render_markdown(report: dict[str, Any]) -> str:
         "",
         f"- ID: `{s['id']}` · Status: **{s['status']}**",
         f"- Started: {s['started_at']} · Finished: {s['finished_at']} · Duration: {s['duration_ms']} ms",
-        f"- Python files analysed: {s['files_analyzed']} · Findings: {s['finding_count']}"
+        f"- Python files found: {s['files_analyzed']} · Findings: {s['finding_count']}"
         + (" (capped)" if s["truncated"] else ""),
         f"- Configuration: `{_inline(s['configuration'])}`",
         "",
-        "| Analyser | Status | Version | Findings | Note |",
-        "|---|---|---|---|---|",
+        "| Analyser | Status | Version | Files analysed | Findings | Note |",
+        "|---|---|---|---|---|---|",
     ]
     for a in s["analyzers"]:
+        files = "-" if a.get("files_analyzed") is None else f"{a['files_analyzed']} of {s['files_analyzed']}"
         out.append(
-            f"| {_inline(a['tool'])} | {a['status']} | {_inline(a.get('version') or '-')} | {a['finding_count']} "
+            f"| {_inline(a['tool'])} | {a['status']} | {_inline(a.get('version') or '-')} | {files} | {a['finding_count']} "
             f"| {_inline(a.get('detail') or '')} |"
         )
 

@@ -38,6 +38,10 @@ class AnalyzerResult(BaseModel):
     detail: str | None = None
     finding_count: int = 0
     duration_ms: int = 0
+    # Coverage, taken from what the tool itself says it read. None: the tool did not run or cannot tell.
+    files_analyzed: int | None = None
+    files_missed: int = 0
+    missed_examples: list[str] = Field(default_factory=list)  # first few, for display
 
 
 class ToolInfo(BaseModel):

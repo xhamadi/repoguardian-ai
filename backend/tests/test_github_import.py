@@ -79,6 +79,16 @@ class Stub:
                         self.wfile.write(b"PK")
                         self.wfile.flush()
                         time.sleep(3)
+                    elif p in ("/trickle", "/cut-off"):  # steady but slow; /cut-off then closes early
+                        half = len(stub.zip_bytes) if p == "/trickle" else len(stub.zip_bytes) // 2
+                        self.send_response(200)
+                        self.send_header("Content-Length", str(len(stub.zip_bytes)))
+                        self.end_headers()
+                        step = max(1, half // 8)
+                        for i in range(0, half, step):
+                            self.wfile.write(stub.zip_bytes[i : min(i + step, half)])
+                            self.wfile.flush()
+                            time.sleep(0.15 if p == "/trickle" else 0)
                     elif p in ("/404", "/403"):
                         self.send_response(int(p[1:]))
                         self.send_header("Content-Length", "0")
@@ -87,7 +97,7 @@ class Stub:
                         self.send_response(500)
                         self.send_header("Content-Length", "0")
                         self.end_headers()
-                except (BrokenPipeError, ConnectionResetError):
+                except ConnectionError:
                     pass
 
             def _send(self, body):
@@ -125,7 +135,7 @@ def stub():
 
 def fetch(stub, tmp_path, path, **extra):
     dest = tmp_path / "dl.zip"
-    opts = {**stub.options(path), "max_bytes": 5_000_000, "timeout_s": 5.0, **extra}
+    opts = {**stub.options(path), "max_bytes": 5_000_000, "stall_timeout_s": 5.0, **extra}
     return dest, lambda: download_archive(REF, dest, **opts)
 
 
@@ -163,7 +173,7 @@ def test_refusals_are_specific_and_leave_no_file(stub, tmp_path, path, code):
 
 
 def test_slow_download_times_out(stub, tmp_path):
-    dest, go = fetch(stub, tmp_path, "/slow", timeout_s=0.5)
+    dest, go = fetch(stub, tmp_path, "/slow", stall_timeout_s=0.5)
     started = time.monotonic()
     with pytest.raises(DownloadFailed) as exc:
         go()
@@ -175,7 +185,7 @@ def test_unreachable_host_is_reported(tmp_path):
     dest = tmp_path / "dl.zip"
     with pytest.raises(DownloadFailed) as exc:
         download_archive(
-            REF, dest, max_bytes=1000, timeout_s=2, url="http://127.0.0.1:1/x",
+            REF, dest, max_bytes=1000, stall_timeout_s=2, url="http://127.0.0.1:1/x",
             url_validator=lambda u: True, use_env_proxies=False,
         )  # fmt: skip
     assert exc.value.code == "download_failed" and not dest.exists()
@@ -260,3 +270,25 @@ def test_strip_only_applies_when_everything_is_under_one_root(tmp_path):
 
 def test_parse_is_still_strict():
     assert parse_github_url("https://github.com/octocat/Hello-World").archive_url.startswith("https://codeload.github.com/")
+
+
+def test_slow_but_steady_download_outlasts_the_stall_limit(stub, tmp_path):
+    # The whole transfer takes over a second, longer than the 0.6 s stall limit, but data keeps arriving.
+    dest, go = fetch(stub, tmp_path, "/trickle", stall_timeout_s=0.6)
+    began = time.monotonic()
+    assert go() == len(stub.zip_bytes) and dest.read_bytes() == stub.zip_bytes
+    assert time.monotonic() - began > 0.6
+
+
+def test_total_limit_stops_an_endless_trickle(stub, tmp_path):
+    dest, go = fetch(stub, tmp_path, "/trickle", total_timeout_s=0.3)
+    with pytest.raises(DownloadFailed) as exc:
+        go()
+    assert exc.value.code == "download_timeout" and not dest.exists()
+
+
+def test_connection_closed_early_is_reported(stub, tmp_path):
+    dest, go = fetch(stub, tmp_path, "/cut-off")
+    with pytest.raises(DownloadFailed) as exc:
+        go()
+    assert exc.value.code == "download_failed" and not dest.exists()

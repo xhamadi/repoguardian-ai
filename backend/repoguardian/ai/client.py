@@ -7,15 +7,16 @@ environment, so this uses the standard library's urllib. The surface is small
 Safety properties:
   * Loopback-only by default. Source code is never sent to a non-loopback host
     unless AISettings.allow_remote is set deliberately.
+  * Ollama can forward requests for its "cloud" models to a remote service through the same local
+    address, so those models are refused too.
   * Redirects are refused and environment proxies are ignored, so a request
     cannot be silently re-routed elsewhere.
   * Hard timeout and a hard cap on response size.
   * The model is never loaded just by checking status (``/api/tags`` only lists
     installed models); it loads when the first real request is made.
 
-NOT verified against a real Ollama server (none was available): tests use a
-local stub that implements the documented ``/api/tags`` and ``/api/chat``
-request/response shapes.
+Tests use a local stub with the documented request/response shapes. Status and
+chat were also checked by hand against a real Ollama; cloud models were not.
 """
 
 from __future__ import annotations
@@ -30,6 +31,13 @@ from repoguardian.core.config import AISettings
 from repoguardian.core.errors import AIUnavailable
 
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def _is_cloud_model(name: str, entry: dict[str, Any] | None = None) -> bool:
+    """Cloud models are tagged ``:cloud`` or ``-cloud``; a renamed one still has a remote host in its listing."""
+    return name.lower().endswith((":cloud", "-cloud")) or bool(
+        entry and (entry.get("remote_host") or entry.get("remote_model"))
+    )
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -86,6 +94,36 @@ class OllamaClient:
             raise AIUnavailable("ai_bad_response", "Ollama returned an unexpected response shape.")
         return parsed
 
+    def _find_model(self, tags: dict[str, Any]) -> tuple[list[str], dict[str, Any] | None]:
+        """(installed model names, listing entry of the configured model or None)."""
+        models = tags.get("models")
+        entries = [
+            m for m in (models if isinstance(models, list) else []) if isinstance(m, dict) and isinstance(m.get("name"), str)
+        ]
+        wanted = self._s.model
+        match = next((m for m in entries if m["name"] in (wanted, f"{wanted}:latest")), None)
+        if match is None and ":" not in wanted:
+            match = next((m for m in entries if m["name"].startswith(wanted + ":")), None)
+        return [m["name"] for m in entries], match
+
+    def _cloud_problem(self, entry: dict[str, Any] | None) -> str | None:
+        if self._s.allow_remote or not _is_cloud_model(self._s.model, entry):
+            return None
+        return (
+            f"'{self._s.model}' is an Ollama cloud model, so your code would leave this computer. "
+            "Choose a model that is installed locally."
+        )
+
+    def _is_loaded(self, name: str) -> bool | None:
+        """Whether the model is in memory. None when Ollama does not say."""
+        try:
+            running = self._call("GET", "/api/ps", None, timeout=5.0).get("models")
+        except AIUnavailable:
+            return None
+        if not isinstance(running, list):
+            return None
+        return any(isinstance(m, dict) and m.get("name") == name for m in running)
+
     def status(self) -> dict[str, Any]:
         """Never raises. Reports reachability and whether the configured model is installed."""
         info: dict[str, Any] = {
@@ -94,6 +132,7 @@ class OllamaClient:
             "model": self._s.model,
             "reachable": False,
             "model_installed": None,
+            "model_loaded": None,
             "installed_models": [],
             "state": "unavailable",
             "detail": None,
@@ -103,25 +142,24 @@ class OllamaClient:
         except AIUnavailable as exc:
             info["detail"] = exc.message
             return info
-        models = tags.get("models")
-        names = (
-            [m["name"] for m in models if isinstance(m, dict) and isinstance(m.get("name"), str)]
-            if isinstance(models, list)
-            else []
-        )
-        info.update(reachable=True, installed_models=names)
-        wanted = self._s.model
-        installed = wanted in names or (":" not in wanted and any(n.startswith(wanted + ":") for n in names))
-        info["model_installed"] = installed
-        if installed:
-            info["state"] = "ready"
+        names, entry = self._find_model(tags)
+        info.update(reachable=True, installed_models=names, model_installed=entry is not None)
+        if problem := self._cloud_problem(entry):
+            info.update(state="cloud_model", detail=problem)
+        elif entry is not None:
+            info.update(state="ready", model_loaded=self._is_loaded(entry["name"]))
         else:
             info["state"] = "model_missing"
-            info["detail"] = f"Model '{wanted}' is not installed. Run: ollama pull {wanted}"
+            info["detail"] = f"Model '{self._s.model}' is not installed. Run: ollama pull {self._s.model}"
+            if local := [n for n in names if not _is_cloud_model(n)]:
+                info["detail"] += f" (or choose an installed model in Settings: {', '.join(local[:5])})"
         return info
 
     def chat_json(self, system: str, user: str, schema: dict[str, Any]) -> str:
         """One bounded, non-streaming request. Returns the model's raw JSON text."""
+        _, entry = self._find_model(self._call("GET", "/api/tags", None, timeout=10.0))
+        if problem := self._cloud_problem(entry):
+            raise AIUnavailable("ai_cloud_model", problem)
         body = {
             "model": self._s.model,
             "stream": False,

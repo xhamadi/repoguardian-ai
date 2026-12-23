@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from repoguardian.core.util import source_lines
 from repoguardian.scanner.models import Severity
 
 SEVERITY_RANK: dict[str, int] = {"info": 0, "low": 1, "medium": 2, "high": 3}
@@ -70,7 +71,7 @@ def read_snippet(root: Path, rel_path: str, line: int, context: int = 2) -> tupl
             data = fh.read(_MAX_READ_BYTES)
     except OSError:
         return None, None
-    lines = data.decode("utf-8", errors="replace").splitlines()
+    lines = [ln.rstrip("\r\n") for ln in source_lines(data.decode("utf-8", errors="replace"))]
     if line > len(lines):
         return None, None
     start = max(1, line - context)

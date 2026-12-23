@@ -35,8 +35,9 @@ if ($E2E) {
     Write-Host '== browser e2e =='
     $serve = Join-Path $root 'e2e\serve_e2e.py'
     $backendDir = Join-Path $root 'backend'
-    $servers += Start-Process -FilePath $py -ArgumentList @($serve, '--port', '8801', '--workdir', (Join-Path $work 'ai'), '--ai') -WorkingDirectory $backendDir -PassThru -WindowStyle Hidden
-    $servers += Start-Process -FilePath $py -ArgumentList @($serve, '--port', '8802', '--workdir', (Join-Path $work 'noai')) -WorkingDirectory $backendDir -PassThru -WindowStyle Hidden
+    # Start-Process does not quote its arguments, so paths with spaces need explicit quotes.
+    $servers += Start-Process -FilePath $py -ArgumentList @("`"$serve`"", '--port', '8801', '--workdir', "`"$(Join-Path $work 'ai')`"", '--ai') -WorkingDirectory $backendDir -PassThru -WindowStyle Hidden
+    $servers += Start-Process -FilePath $py -ArgumentList @("`"$serve`"", '--port', '8802', '--workdir', "`"$(Join-Path $work 'noai')`"") -WorkingDirectory $backendDir -PassThru -WindowStyle Hidden
     foreach ($p in 8801, 8802) {
       $ready = $false
       for ($i = 0; $i -lt 60 -and -not $ready; $i++) {

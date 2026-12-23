@@ -28,7 +28,7 @@ from repoguardian.importers.github_url import parse_github_url
 from repoguardian.importers.zip_import import import_zip
 from repoguardian.review import ReviewService
 from repoguardian.scanner.base import Analyzer, AnalyzerOutput, ScanContext
-from repoguardian.scanner.files import iter_python_files
+from repoguardian.scanner.files import is_python_file, iter_python_files
 from repoguardian.scanner.models import AnalyzerResult, Finding
 from repoguardian.scanner.normalize import SEVERITY_RANK, read_snippet
 from repoguardian.scanner.registry import default_analyzers
@@ -260,7 +260,10 @@ class RepoGuardianService:
         started = time.monotonic()
         try:
             limits = self.settings.scan_limits
-            python_files = iter_python_files(root)
+            # Files recorded at import but gone from disk (for example, quarantined by an antivirus) stay in
+            # the list, so the analyzers report them as missed.
+            recorded = {p for p in self.store.file_paths(repo_id) if is_python_file(p)}
+            python_files = sorted(recorded.union(iter_python_files(root)))
             self.store.create_scan(
                 scan_id,
                 repo_id,
@@ -281,7 +284,8 @@ class RepoGuardianService:
                 findings = findings[: limits.max_findings]
                 self.store.add_findings(scan_id, repo_id, findings)
                 ok = [r for r in results if r.status == "ok"]
-                status = "failed" if not ok else "completed" if len(ok) == len(results) else "completed_with_warnings"
+                complete = len(ok) == len(results) and not any(r.files_missed for r in results)
+                status = "failed" if not ok else "completed" if complete else "completed_with_warnings"
                 self.store.finish_scan(
                     scan_id,
                     status=status,

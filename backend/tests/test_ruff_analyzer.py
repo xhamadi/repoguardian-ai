@@ -1,10 +1,12 @@
-"""Ruff integration tests. These run the REAL ruff binary (skipped if it is not installed)."""
+"""Ruff integration tests. These run the REAL ruff binary.
+
+Ruff is a normal dependency, so a missing Ruff is a failure here, never a skip.
+"""
 
 from __future__ import annotations
 
 import json
 import re
-import shutil
 
 import pytest
 
@@ -13,8 +15,6 @@ from repoguardian.scanner.base import ScanContext
 from repoguardian.scanner.files import iter_python_files
 from repoguardian.scanner.ruff_analyzer import RuffAnalyzer, parse_ruff_output
 from tests.helpers import FIXTURE_REPO, write_repo
-
-needs_ruff = pytest.mark.skipif(shutil.which("ruff") is None, reason="ruff is not installed")
 
 
 @pytest.fixture
@@ -26,14 +26,12 @@ def make_ctx(root, **limit_overrides):
     return ScanContext(root=root, limits=ScanLimits(**limit_overrides), python_files=iter_python_files(root))
 
 
-@needs_ruff
 def test_probe_reports_version():
     info = RuffAnalyzer().probe()
     assert info.available
     assert re.fullmatch(r"\d+\.\d+\.\d+\S*", info.version)
 
 
-@needs_ruff
 def test_finds_known_issues_with_relative_paths_and_locations(repo):
     out = RuffAnalyzer().run(make_ctx(repo))
     assert out.result.status == "ok"
@@ -55,7 +53,6 @@ def test_finds_known_issues_with_relative_paths_and_locations(repo):
     assert by_rule["invalid-syntax"][0].file_path == "broken.py"
 
 
-@needs_ruff
 def test_native_metadata_is_preserved_and_severity_basis_is_honest(repo):
     out = RuffAnalyzer().run(make_ctx(repo))
     f = next(f for f in out.findings if f.rule_id == "F401")
@@ -66,7 +63,6 @@ def test_native_metadata_is_preserved_and_severity_basis_is_honest(repo):
     assert f.remediation_ref and f.remediation_ref.startswith("https://")
 
 
-@needs_ruff
 def test_repository_provided_config_cannot_hide_findings(repo):
     # The fixture repo ships ruff.toml AND pyproject.toml that exclude every file
     # and ignore every rule. Findings must still appear because ruff runs isolated.
@@ -75,17 +71,15 @@ def test_repository_provided_config_cannot_hide_findings(repo):
     assert {"F821", "B006"} <= {f.rule_id for f in out.findings}
 
 
-@needs_ruff
 def test_inline_noqa_is_ignored_by_default_and_honoured_when_configured(repo):
     default = RuffAnalyzer().run(make_ctx(repo))
-    assert any(f.rule_id == "F401" and f.line == 1 for f in default.findings)  # `import os  # noqa: F401`
+    assert any(f.rule_id == "F401" and f.line == 1 for f in default.findings)  # the line that carries a suppression comment
 
     honoured = RuffAnalyzer().run(make_ctx(repo, ignore_inline_suppressions=False))
     assert not any(f.rule_id == "F401" and f.line == 1 for f in honoured.findings)
     assert any(f.rule_id == "F401" and f.line == 2 for f in honoured.findings)  # unsuppressed one remains
 
 
-@needs_ruff
 def test_clean_repository_has_no_findings(tmp_path):
     root = write_repo(tmp_path / "clean", {"ok.py": "def add(a, b):\n    return a + b\n"})
     out = RuffAnalyzer().run(make_ctx(root))

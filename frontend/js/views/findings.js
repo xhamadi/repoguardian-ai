@@ -1,8 +1,8 @@
-import { h, icon, pill, label, fmtInt, toast, copyText, downloadText, safeLink, debounce, errorBanner, clear, skeleton, withBusy, emptyState } from "../dom.js";
+import { h, icon, pill, label, fmtInt, toast, copyText, downloadText, safeLink, debounce, errorBanner, clear, skeleton, emptyState } from "../dom.js";
 import { api, isAbort } from "../api.js";
 import { state, aiReady, aiUnavailableReason } from "../state.js";
 import { navigate, replaceParams } from "../router.js";
-import { pageHead, requireRepo, noScanState } from "./common.js";
+import { pageHead, requireRepo, noScanState, withAiBusy } from "./common.js";
 import { explanationCard, codeExcerpt } from "./explain.js";
 
 const SEVERITIES = ["high", "medium", "low", "info"];
@@ -120,17 +120,17 @@ export async function mount(root, { params, signal }) {
     } }, ...STATUSES.map((s) => h("option", { value: s, selected: d.review_status === s }, label(s))));
 
     const explainBtn = h("button", { class: "btn", type: "button", disabled: !aiOk, title: why || "Ask the local model to explain this finding" }, icon("sparkles", 16), "Explain with AI");
-    explainBtn.addEventListener("click", () => withBusy(explainBtn, "Asking the model…", async () => {
+    explainBtn.addEventListener("click", () => withAiBusy(explainBtn, async () => {
       try { clear(explainOut).append(explanationCard(await api.post("/ai/explain", { finding_id: d.id }))); }
       catch (err) { toast(err.message, "error", 7000); }
     }));
     const aiFixBtn = h("button", { class: "btn", type: "button", disabled: !aiOk, title: why || "Ask the local model for a fix proposal" }, icon("wrench", 16), "Propose fix (AI)");
-    aiFixBtn.addEventListener("click", () => withBusy(aiFixBtn, "Drafting…", async () => {
+    aiFixBtn.addEventListener("click", () => withAiBusy(aiFixBtn, async () => {
       try { const p = await api.post("/ai/propose-fix", { finding_id: d.id }); navigate("fix-studio", { proposal: p.id }); }
       catch (err) { toast(err.message, "error", 7000); }
     }));
     const testBtn = h("button", { class: "btn", type: "button", disabled: !aiOk, title: why || "Ask the local model to draft tests" }, icon("flask", 16), "Suggest tests");
-    testBtn.addEventListener("click", () => withBusy(testBtn, "Drafting…", async () => {
+    testBtn.addEventListener("click", () => withAiBusy(testBtn, async () => {
       try { const t = await api.post("/ai/suggest-tests", { finding_id: d.id }); navigate("tests", { suggestion: t.id }); }
       catch (err) { toast(err.message, "error", 7000); }
     }));

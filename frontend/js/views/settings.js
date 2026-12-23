@@ -12,8 +12,10 @@ export async function mount(root, { signal }) {
 
   const num = (value, min, max, step = 1) => h("input", { type: "number", value, min, max, step });
   const aiEnabled = h("input", { type: "checkbox", checked: s.ai_enabled });
-  const model = h("input", { type: "text", value: s.ai_model, pattern: "[A-Za-z0-9._:/\\-]{1,100}", maxlength: 100 });
-  const timeout = num(s.ai_timeout_s, 1, 600);
+  const model = h("input", { type: "text", value: s.ai_model, pattern: "[A-Za-z0-9._:/\\-]{1,100}", maxlength: 100, list: "installed-models", autocomplete: "off" });
+  const modelList = h("datalist", { id: "installed-models" });
+  const modelHint = h("div", { class: "row" });
+  const timeout = num(s.ai_timeout_s, 1, 1800);
   const ctx = num(s.ai_num_ctx, 512, 32768, 512);
   const maxChars = num(s.ai_max_context_chars, 500, 50000, 500);
   const toolTimeout = num(s.scan_tool_timeout_s, 5, 1800);
@@ -21,6 +23,9 @@ export async function mount(root, { signal }) {
 
   function drawAi() {
     const a = state.ai;
+    const names = (a && a.installed_models) || [];
+    clear(modelList).append(...names.map((n) => h("option", { value: n })));
+    clear(modelHint).append(...(names.length ? [h("span", { class: "small muted" }, "Installed:"), ...names.map((n) => h("button", { class: "chip", type: "button", onClick: () => { model.value = n; } }, n))] : []));
     clear(aiStatusHost).append(a
       ? h("div", { class: "stack" }, h("div", { class: "row" }, pill(a.state === "ready" ? "ready" : a.enabled ? "failed" : "info", a.enabled ? a.state : "disabled")), a.detail ? h("p", { class: "small muted break" }, a.detail) : null,
           h("dl", { class: "kv" }, h("dt", {}, "Ollama address"), h("dd", {}, ro.ollama_url), h("dt", {}, "Model"), h("dd", {}, a.model), h("dt", {}, "Installed models"), h("dd", {}, a.installed_models && a.installed_models.length ? a.installed_models.join(", ") : "none found")))
@@ -71,7 +76,7 @@ export async function mount(root, { signal }) {
         h("p", { class: "small muted" }, `Analysis language: ${ro.supported_languages.join(", ")} only. Other files are imported but not analysed. Inline suppressions (noqa/nosec) are ignored.`)),
       h("section", { class: "card stack" }, h("h2", {}, "Local AI (optional)"),
         h("label", { class: "check" }, aiEnabled, "Enable AI features"),
-        h("label", { class: "field" }, "Model", model), h("label", { class: "field" }, "Request timeout (seconds)", timeout), h("label", { class: "field" }, "Context window (tokens)", ctx), h("label", { class: "field" }, "Max code characters sent per request", maxChars),
+        h("label", { class: "field" }, "Model", model), modelList, modelHint, h("label", { class: "field" }, "Request timeout (seconds)", timeout), h("label", { class: "field" }, "Context window (tokens)", ctx), h("label", { class: "field" }, "Max code characters sent per request", maxChars),
         h("p", { class: "small muted" }, "The Ollama address is fixed by the REPOGUARDIAN_OLLAMA_URL environment variable and must be on this computer. It cannot be changed here, so code can never be redirected to another host."),
         errHost, h("div", { class: "row" }, saveBtn)),
       h("section", { class: "card stack" }, h("h2", {}, "AI status"), aiStatusHost, h("div", { class: "row" }, recheck)),

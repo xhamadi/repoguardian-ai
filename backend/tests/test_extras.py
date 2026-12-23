@@ -74,7 +74,7 @@ def test_corrupt_stored_settings_are_ignored_not_fatal(tmp_path):
     svc = build_service(tmp_path, [])
     svc.store.save_settings({"ai_timeout_s": -5, "ai_model": "ok"})
     svc.load_user_settings()
-    assert svc.get_user_settings()["ai_timeout_s"] == 120.0
+    assert svc.get_user_settings()["ai_timeout_s"] == 600.0
 
 
 # -- export / delete ----------------------------------------------------------------

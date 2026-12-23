@@ -1,5 +1,9 @@
 # Testing
 
+> **Latest run, 2026-12-23:** Windows 11, Python 3.14.6, Ruff 0.17.8, Bandit 1.9.4: 431 passed, 4 skipped (symlink rights);
+> browser checks 25 of 26. Details in [REVIEW.md](REVIEW.md), "Status after phase 1". The results below are from an older
+> Linux build and will be rewritten in phase 3 of [PLAN.md](PLAN.md).
+
 Every result below was produced by actually running the command in the build environment (Linux, Python 3.13.18,
 Starlette 1.7.0, Ruff 0.16.9, Chromium via Playwright). Nothing here was run on Windows, on Python 3.12, or in CI.
 

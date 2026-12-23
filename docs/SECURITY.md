@@ -22,20 +22,28 @@ file/directory conflicts, excess depth or entry count. Limits are enforced on **
 ## GitHub import
 
 Strict parser: `https://github.com/<owner>/<repo>[/tree/<ref>]` only, ASCII only, no credentials, port or query. The archive
-comes from `codeload.github.com`; every redirect hop is re-validated; size and time are capped; the result must start with the
+comes from `codeload.github.com`; every redirect hop is re-validated; size is capped, and the download stops after 60 s without data
+or 30 minutes in total; the result must start with the
 ZIP signature and then goes through the same hardened import. Private repositories and tokens are not supported.
 **The download path has only been tested against a local stub server, never against github.com.**
 
 ## Analyzer execution (`scanner/runner.py`)
 
 Absolute executable path, argument list with `shell=False`, scrubbed environment (no tokens/proxy secrets), `stdin` closed,
-timeout, output cap (the process is killed when exceeded), empty temporary working directory. Ruff runs `--isolated --no-cache`
-so a repository cannot change its own analysis; `noqa`/`nosec` are ignored.
+timeout, output cap (the process is killed when exceeded), empty temporary working directory. A repository cannot change
+its own analysis (tested with the real tools in `tests/test_hostile_repo.py`):
+
+- Ruff runs `--isolated --no-cache --no-respect-gitignore` and gets an explicit file list, so its default excludes
+  (`dist`, `.eggs`, ...) do not apply. Bandit gets RepoGuardian's own config, exclude list and `.bandit` replacement.
+- `noqa`/`nosec` are ignored.
+- Each tool reports which files it read. Missing files are listed, and the scan is then "completed with warnings".
+- **Limit:** files in folders skipped at import (`venv`, `.venv`, `node_modules`, `site-packages`, `.git`, `.tox`, caches) and
+  files over 5 MB are never scanned. The import summary shows how many were skipped, not which ones.
 
 ## API hardening
 
 - `TrustedHost`: only `localhost` and `127.0.0.1` (DNS-rebinding defence).
-- CORS limited to `REPOGUARDIAN_FRONTEND_ORIGIN`.
+- CORS allows no other origin unless `REPOGUARDIAN_FRONTEND_ORIGIN` is set.
 - Writes require `X-RepoGuardian-Client: 1`, which a cross-site HTML form cannot send (CSRF defence); tested.
 - Body limits: 2 MiB JSON; uploads limited to the archive limit + 1 MiB, enforced for chunked bodies too.
 - Headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and a CSP of

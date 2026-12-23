@@ -22,6 +22,7 @@ import os
 import re
 import shutil
 import stat
+import struct
 import unicodedata
 import uuid
 import zipfile
@@ -59,9 +60,8 @@ LANGUAGE_BY_EXT = {
 
 # Names Windows treats as devices regardless of extension.
 _WINDOWS_RESERVED = frozenset(
-    {"con", "prn", "aux", "nul"}
-    | {f"com{i}" for i in range(1, 10)}
-    | {f"lpt{i}" for i in range(1, 10)}
+    {"con", "prn", "aux", "nul", "conin$", "conout$"}
+    | {f"{port}{i}" for port in ("com", "lpt") for i in "123456789\u00b9\u00b2\u00b3"}  # superscripts count too
 )
 # Characters that are control codes, NTFS stream separators or illegal on Windows.
 _BAD_CHARS = re.compile(r'[<>:"|?*\x00-\x1f]')
@@ -115,12 +115,48 @@ def split_member_name(name: str, limits: ImportLimits) -> tuple[str, ...]:
             raise ArchiveRejected("path_traversal", f"Archive entry escapes the archive root: {_show(name)}")
         if _BAD_CHARS.search(part) or part.endswith((" ", ".")):
             raise ArchiveRejected("unsafe_name", f"Archive entry has an unsafe name: {_show(name)}")
-        if part.split(".", 1)[0].casefold() in _WINDOWS_RESERVED:
+        if part.split(".", 1)[0].rstrip(" ").casefold() in _WINDOWS_RESERVED:
             raise ArchiveRejected("unsafe_name", f"Archive entry uses a reserved name: {_show(name)}")
         parts.append(unicodedata.normalize("NFC", part))
     if len(parts) > limits.max_depth:
         raise ArchiveRejected("too_deep", f"Archive entry is nested too deeply: {_show(name)}")
     return tuple(parts)
+
+
+def _reject_entry_flood(archive_path: Path, limits: ImportLimits) -> None:
+    """Count directory records before ``zipfile`` turns each one into an object.
+
+    The entry count stored in the archive can lie, so the records themselves are walked. Finding the
+    directory uses ``zipfile``'s own (private) helper on purpose: a second parser could disagree with
+    the one that reads the archive afterwards. Damaged archives are left for ``zipfile`` to reject.
+    """
+    with open(archive_path, "rb") as fh:
+        end = zipfile._EndRecData(fh)
+        if not end:
+            return
+        size, location = end[zipfile._ECD_SIZE], end[zipfile._ECD_LOCATION]
+        starts = [location - size]
+        if end[zipfile._ECD_SIGNATURE] == zipfile.stringEndArchive64:
+            # Older Python versions report the location of the plain end record for ZIP64 archives too.
+            starts.append(starts[0] - zipfile.sizeEndCentDir64 - zipfile.sizeEndCentDir64Locator)
+        for start in starts:
+            if size > 0 and start >= 0:
+                fh.seek(start)
+                if _more_records_than(fh.read(size), limits.max_entries):
+                    raise ArchiveRejected("too_many_entries", f"Archive has more than {limits.max_entries} entries.")
+
+
+def _more_records_than(directory: bytes, limit: int) -> bool:
+    count = position = 0
+    while directory[position : position + 4] == zipfile.stringCentralDir:
+        count += 1
+        if count > limit:
+            return True
+        lengths = directory[position + 28 : position + 34]  # name, extra field and comment lengths
+        if len(lengths) < 6:
+            return False
+        position += zipfile.sizeCentralDir + sum(struct.unpack("<3H", lengths))
+    return False
 
 
 def _validate(infos: list[zipfile.ZipInfo], limits: ImportLimits) -> list[_Entry]:
@@ -254,8 +290,9 @@ def import_zip(
         if fh.read(2) != b"PK":
             raise ArchiveRejected("not_a_zip", "The file is not a ZIP archive.")
     try:
+        _reject_entry_flood(archive_path, limits)
         zf = zipfile.ZipFile(archive_path)
-    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError):
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, ValueError, NotImplementedError):
         raise ArchiveRejected("not_a_zip", "The file is not a readable ZIP archive.") from None
 
     dest_dir.parent.mkdir(parents=True, exist_ok=True)

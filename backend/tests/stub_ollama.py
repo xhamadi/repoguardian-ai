@@ -1,6 +1,6 @@
 """A local stand-in for an Ollama server, used ONLY by tests.
 
-It implements the two endpoints RepoGuardian uses (GET /api/tags, POST /api/chat)
+It implements the endpoints RepoGuardian uses (GET /api/tags, GET /api/ps, POST /api/chat)
 in the shape Ollama documents. It is NOT a real Ollama: tests prove RepoGuardian
 behaves correctly against this shape, not that a real server matches it.
 """
@@ -23,6 +23,7 @@ class StubOllama:
         chat_raw=None,
         tags_raw=None,
         redirect=False,
+        loaded=(),
     ):
         self.models = list(models)
         self.reply = reply  # str, or callable(request_body) -> str
@@ -31,6 +32,7 @@ class StubOllama:
         self.chat_raw = chat_raw
         self.tags_raw = tags_raw
         self.redirect = redirect
+        self.loaded = list(loaded)
         self.requests: list[tuple[str, str, dict | None]] = []
         stub = self
 
@@ -50,6 +52,8 @@ class StubOllama:
 
             def do_GET(self):
                 stub.requests.append(("GET", self.path, None))
+                if self.path == "/api/ps":
+                    return self._send(200, json.dumps({"models": [{"name": m} for m in stub.loaded]}).encode())
                 if self.path != "/api/tags":
                     return self._send(404, b"{}")
                 if stub.tags_raw is not None:

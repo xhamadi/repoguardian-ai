@@ -8,7 +8,7 @@ Security controls (all covered by tests/test_api.py):
   * Bound to 127.0.0.1 by the CLI; Host header must be localhost/127.0.0.1 (DNS-rebinding defence).
   * Every mutating request must carry ``X-RepoGuardian-Client: 1``. Browsers cannot add a custom
     header to a cross-site "simple" request (e.g. a form post from another website) without a CORS
-    preflight, and CORS only allows the configured frontend origin. This blocks cross-site forgery.
+    preflight, and CORS allows no other origin unless one is configured. This blocks cross-site forgery.
   * Request bodies are size-limited, including chunked bodies that declare no length.
   * One error shape for everything; unexpected errors never echo internals.
 """
@@ -211,7 +211,7 @@ async def run(fn, *args, **kwargs):
 async def read_json(request: Request, model: type[BaseModel] | None = None) -> Any:
     try:
         raw = await request.json()
-    except ValueError:
+    except (ValueError, RecursionError):  # RecursionError: extremely deep nesting
         raise InvalidRequest("invalid_json", "The request body must be valid JSON.") from None
     if not isinstance(raw, dict):
         raise InvalidRequest("invalid_json", "The request body must be a JSON object.")
@@ -621,7 +621,7 @@ def create_app(settings: Settings | None = None, service: RepoGuardianService | 
             Middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"]),
             Middleware(
                 CORSMiddleware,
-                allow_origins=[settings.frontend_origin],
+                allow_origins=[settings.frontend_origin] if settings.frontend_origin else [],
                 allow_methods=["GET", "POST", "PATCH", "DELETE"],
                 allow_headers=["Content-Type", "X-RepoGuardian-Client"],
             ),

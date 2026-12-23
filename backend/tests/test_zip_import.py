@@ -219,3 +219,41 @@ class TestCopyLimited:
         with pytest.raises(ArchiveRejected) as exc:
             _copy_limited(io.BytesIO(b"\0" * 600), io.BytesIO(), file_cap=10**9, total_used=500, total_cap=1000)
         assert exc.value.code == "expanded_too_large"
+
+
+@pytest.mark.parametrize("name", ["con .py", "CONIN$.py", "conout$.txt", "COM\u00b9.py", "pkg/lpt\u00b3.py"])
+def test_rejects_less_known_windows_device_names(name):
+    with pytest.raises(ArchiveRejected) as exc:
+        split_member_name(name, LIMITS)
+    assert exc.value.code == "unsafe_name"
+
+
+@pytest.mark.parametrize("count", [60, 66_000], ids=["zip32", "zip64"])
+def test_entry_flood_is_rejected_before_zipfile_loads_it(tmp_path, dest, monkeypatch, count):
+    archive = tmp_path / "flood.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        for i in range(count):
+            zf.writestr(zipfile.ZipInfo(f"{i}.py"), b"")
+    if count == 60:  # the stored entry count is only a claim: make it lie
+        data = bytearray(archive.read_bytes())
+        data[-14:-10] = b"\x01\x00\x01\x00"
+        archive.write_bytes(bytes(data))
+
+    def must_not_run(*args, **kwargs):
+        raise AssertionError("zipfile was asked to load the archive")
+
+    monkeypatch.setattr(zipfile, "ZipFile", must_not_run)
+    assert_rejected(archive, dest, "too_many_entries", ImportLimits(max_entries=50))
+
+
+def test_entry_limit_is_exact_and_allows_a_comment(tmp_path, dest):
+    archive = make_zip(tmp_path / "a.zip", {f"{i}.py": "x = 1\n" for i in range(5)})
+    with zipfile.ZipFile(archive, "a") as zf:
+        zf.comment = b"a comment"
+    assert len(import_zip(archive, dest, ImportLimits(max_entries=5)).files) == 5
+
+
+def test_undecodable_entry_name_is_rejected(tmp_path, dest):
+    archive = make_zip(tmp_path / "a.zip", {"\u00fcber.py": "x = 1\n"})
+    archive.write_bytes(archive.read_bytes().replace("\u00fc".encode(), b"\xff\xff"))
+    assert_rejected(archive, dest, "not_a_zip")

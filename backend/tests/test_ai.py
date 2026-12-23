@@ -41,7 +41,7 @@ def test_status_ready_when_model_installed():
     assert info["state"] == "ready" and info["reachable"] and info["model_installed"] is True
     assert info["installed_models"] == ["qwen2.5-coder:1.5b", "llama3:8b"]
     # Checking status must only list models; it must never trigger a model load.
-    assert [r[:2] for r in stub.requests] == [("GET", "/api/tags")]
+    assert [r[:2] for r in stub.requests] == [("GET", "/api/tags"), ("GET", "/api/ps")]
 
 
 def test_status_reports_missing_model_with_pull_hint():
@@ -285,3 +285,36 @@ def test_fix_and_test_agents_validate_their_own_schemas():
     with StubOllama(reply=json.dumps({**tests, "categories": ["made_up"]})) as stub:
         with pytest.raises(AIOutputInvalid):
             agents_for(stub).design_tests(dict(FINDING), "x", 1, 1)
+
+
+# -- cloud models / loading state ----------------------------------------------------
+
+
+@pytest.mark.parametrize("model", ["gpt-oss:120b-cloud", "some-model:cloud"])
+def test_cloud_models_are_refused_before_any_code_is_sent(model):
+    with StubOllama(models=[model], reply='{"a": 1}') as stub:
+        client = client_for(stub, model=model)
+        assert client.status()["state"] == "cloud_model"
+        with pytest.raises(AIUnavailable) as exc:
+            client.chat_json("s", "secret code", {})
+    assert exc.value.code == "ai_cloud_model" and stub.chat_requests == []
+
+
+def test_renamed_cloud_model_is_recognised_by_its_remote_host():
+    tags = b'{"models": [{"name": "innocent:latest", "remote_host": "https://ollama.com:443"}]}'
+    with StubOllama(tags_raw=tags, reply='{"a": 1}') as stub:
+        with pytest.raises(AIUnavailable):
+            client_for(stub, model="innocent").chat_json("s", "secret code", {})
+    assert stub.chat_requests == []
+
+
+def test_status_says_whether_the_model_is_loaded():
+    name = "qwen2.5-coder:1.5b"
+    with StubOllama() as cold, StubOllama(loaded=[name]) as warm:
+        assert client_for(cold).status()["model_loaded"] is False
+        assert client_for(warm).status()["model_loaded"] is True
+
+
+def test_missing_model_message_offers_installed_ones():
+    with StubOllama(models=["llama3:latest"]) as stub:
+        assert "llama3:latest" in client_for(stub).status()["detail"]

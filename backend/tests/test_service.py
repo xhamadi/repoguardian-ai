@@ -1,12 +1,11 @@
 """End-to-end tests of the application service (import -> scan -> findings -> delete).
 
-Uses the real Ruff binary where available. Bandit is forced "unavailable" so
+Uses the real Ruff binary. Bandit is forced "unavailable" so
 results do not depend on whether it happens to be installed.
 """
 
 from __future__ import annotations
 
-import shutil
 import sqlite3
 import threading
 
@@ -22,8 +21,6 @@ from repoguardian.scanner.ruff_analyzer import RuffAnalyzer
 from repoguardian.services import RepoGuardianService
 from repoguardian.storage.store import Store
 from tests.helpers import FIXTURE_REPO, make_zip
-
-needs_ruff = pytest.mark.skipif(shutil.which("ruff") is None, reason="ruff is not installed")
 
 
 def build_service(tmp_path, analyzers, ai=None, ai_client=None, **scan_limits):
@@ -107,7 +104,6 @@ def test_rejected_import_leaves_no_trace(service, tmp_path):
 # -- scan -----------------------------------------------------------------
 
 
-@needs_ruff
 def test_scan_end_to_end(service, repo):
     scan = service.run_scan(repo["id"])
 
@@ -134,7 +130,6 @@ def test_scan_end_to_end(service, repo):
     assert updated["latest_finding_count"] == scan["finding_count"]
 
 
-@needs_ruff
 def test_scan_filters_through_service(service, repo):
     scan = service.run_scan(repo["id"])
     high = service.list_findings(scan["id"], severities=["high"])
@@ -223,7 +218,6 @@ def test_scan_refuses_storage_path_outside_repos_dir(service, repo, tmp_path):
 # -- delete / housekeeping --------------------------------------------------
 
 
-@needs_ruff
 def test_delete_removes_files_and_rows(service, repo):
     scan = service.run_scan(repo["id"])
     repo_dir = service.settings.repos_dir / repo["id"]

@@ -34,7 +34,7 @@ def write_repo(root: Path, files: dict[str, str]) -> Path:
     for rel, content in files.items():
         target = root / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
+        target.write_bytes(content.encode("utf-8"))  # exact bytes: text mode turns LF into CRLF on Windows
     return root
 
 

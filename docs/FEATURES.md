@@ -25,8 +25,8 @@ status chips, dark/light theme (also follows the OS on first visit), skip link, 
 
 | Analyzer | Rules | Notes |
 | --- | --- | --- |
-| Ruff | `E9`, `F`, `B` | Run with `--isolated --ignore-noqa` so repo config and `noqa` cannot hide findings. Ruff reports every finding as "error", so **severity here is a RepoGuardian heuristic by rule category** and is labelled as such. |
-| Bandit | its defaults | Run with `--ignore-nosec`. Unverified against a real install. Reported as `unavailable` if not installed. |
+| Ruff | `E9`, `F`, `B` | Run with `--isolated --ignore-noqa` and an explicit file list, so repo config, `.gitignore`, folder names and `noqa` cannot hide findings. Ruff reports every finding as "error", so **severity here is a RepoGuardian heuristic by rule category** and is labelled as such. |
+| Bandit | its defaults | Run with `--ignore-nosec` and RepoGuardian's own config. Tested with Bandit 1.9.4. Reported as `unavailable` if not installed. |
 | Built-in AST | RG001 long function, RG002 too many parameters, RG003 deep nesting | Maintainability heuristics, labelled as such. |
 
 ## Deliberately not built

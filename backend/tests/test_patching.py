@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
+import time
 
 import pytest
 from pydantic import ValidationError
@@ -13,6 +16,7 @@ from repoguardian.patching import (
     read_excerpt,
     read_source_text,
     resolve_repo_file,
+    restore_file_format,
     sha256_hex,
     splice_lines,
     validate_proposed_change,
@@ -26,9 +30,9 @@ FIXED = "import subprocess\n\n\ndef run(cmd):\n    return subprocess.run(cmd, ch
 def root(tmp_path):
     r = tmp_path / "repo"
     (r / "pkg").mkdir(parents=True)
-    (r / "app.py").write_text(ORIGINAL, encoding="utf-8")
-    (r / "pkg" / "mod.py").write_text("x = 1\n", encoding="utf-8")
-    (r / "notes.txt").write_text("hello\n", encoding="utf-8")
+    (r / "app.py").write_bytes(ORIGINAL.encode())
+    (r / "pkg" / "mod.py").write_bytes(b"x = 1\n")
+    (r / "notes.txt").write_bytes(b"hello\n")
     return r
 
 
@@ -193,3 +197,67 @@ def test_ai_settings_reject_hostile_model_names():
     with pytest.raises(ValidationError):
         AISettings(model="llama; rm -rf /")
     assert AISettings(model="qwen2.5-coder:1.5b").model == "qwen2.5-coder:1.5b"
+
+
+# -- unusual characters and line ends ---------------------------------------------
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+@pytest.mark.parametrize(
+    ("original", "proposed"),
+    [
+        ("a = 1\nb = 2\n", "a = 1\nb = 3\n"),
+        ("a = 1\r\nb = 2\r\n", "a = 1\r\nb = 3\r\n"),
+        ("a = 1\n\x0c\nb = 2\nc = 3\n", "a = 1\n\x0c\nb = 2\nc = 4\n"),
+        ("a = '\u2028'\nb = 2\n", "a = '\u2028'\nb = 3\n"),
+        ("a = 1\rb = 2\nc = 3\n", "a = 1\rb = 2\nc = 4\n"),
+        ("\ufeffa = 1\nb = 2\n", "\ufeffa = 1\nb = 3\n"),
+        ("a = 1\nb = 2", "a = 1\nb = 3"),
+        ("a = 1\nb = 2", "a = 1\nb = 2\n"),
+    ],
+    ids=["lf", "crlf", "form-feed", "u2028", "lone-cr", "bom", "no-final-newline", "adds-final-newline"],
+)
+def test_patch_is_applied_exactly_by_real_git(tmp_path, original, proposed):
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "a.py").write_bytes(original.encode())
+    check = validate_proposed_change(work, "a.py", proposed)
+    assert check.ok, check.failure_summary()
+    (tmp_path / "p.patch").write_bytes(check.diff.encode())
+    done = subprocess.run(
+        ["git", "-c", "core.autocrlf=false", "apply", "--whitespace=nowarn", str(tmp_path / "p.patch")],
+        cwd=work, capture_output=True, env={**os.environ, "GIT_CEILING_DIRECTORIES": str(tmp_path)},
+    )  # fmt: skip
+    assert done.returncode == 0, done.stderr
+    assert (work / "a.py").read_bytes() == proposed.encode()
+
+
+def test_browser_edit_keeps_line_ends_of_untouched_lines():
+    assert restore_file_format("a\r\nb\r\nc\r\n", "a\nX\nc\n") == "a\r\nX\r\nc\r\n"
+    # Mixed line ends: unchanged lines keep their own, the changed line gets the most common one.
+    assert restore_file_format("a\r\nb\nc\r\nd\r\n", "a\nb\nX\nd\n") == "a\r\nb\nX\r\nd\r\n"
+    assert restore_file_format("a\nb\n", "a\nX\n") == "a\nX\n"
+    assert restore_file_format("\ufeffa\r\nb", "a\nX") == "\ufeffa\r\nX"
+
+
+def test_line_numbers_match_python_around_form_feeds(root):
+    (root / "ff.py").write_bytes("a = 1\n\x0c\nb = '\u2028'\nc = 3\n".encode())
+    assert read_excerpt(root, "ff.py", 4, 0, 0, 100) == ("c = 3\n", 4, 4)
+    assert splice_lines("a\n\x0c\nb\nc\n", 3, 3, "X") == "a\n\x0c\nX\nc\n"
+
+
+def test_changed_line_count_is_exact(root):
+    counted = {c.name: c.detail for c in validate_proposed_change(root, "pkg/mod.py", "x = 2\n").checks}
+    assert "(2 found)" in counted["change_is_bounded"]  # one line removed, one added
+
+
+def test_small_edit_of_a_large_repetitive_file_is_fast_and_exact():
+    original = "x = 1\r\n" * 60_000 + "x = 1\n" + "x = 1\r\n" * 60_000
+    edited = original.replace("\r\n", "\n").splitlines(keepends=True)
+    edited[70_000] = "y = 2\n"
+    began = time.monotonic()
+    result = restore_file_format(original, "".join(edited)).splitlines(keepends=True)
+    assert time.monotonic() - began < 10
+    expected = original.splitlines(keepends=True)
+    expected[70_000] = "y = 2\r\n"
+    assert result == expected

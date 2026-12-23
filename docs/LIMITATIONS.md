@@ -23,6 +23,10 @@
 - AI explanations, fixes and tests come from a small CPU model and are frequently wrong. They are always labelled unverified.
 - AI test drafts are never run. "Parses as Python" is a syntax check, not evidence they pass or test the right thing.
 - A scan cannot be cancelled; it ends on its own at the tool timeout (default 120 s per tool).
+- Files inside `venv`, `node_modules` and similar folders are skipped at import and never scanned; only their number is shown.
+- Ruff reads UTF-8 only. A Python file in another encoding is reported as "not analysed" by Ruff.
+- Ollama cloud models are refused, recognised by name or by Ollama's own listing. This was tested with a stub, not a real one.
+- An AI answer can take minutes on a laptop without a GPU. The default limit is 10 minutes (Settings).
 - One scan at a time. Large repositories are bounded by the import limits; very large ones are rejected, not streamed.
 - Secret redaction in prompts is best-effort.
 - GitHub import: public repositories only, no tokens, and it has never been run against github.com.

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+Fixes from the review in [REVIEW.md](REVIEW.md):
+
+- Ruff and Bandit are found inside the virtual environment, so scans work when the app is started with the scripts.
+- A repository can no longer hide code through folder names, `.gitignore`, `.bandit` or upper-case `.PY`.
+- Scans and reports show how many files each tool analysed and list the ones it could not read. Such a scan is
+  "completed with warnings".
+- One hostile file no longer switches off the built-in checks for the whole repository.
+- Patches are valid for files with form feeds, U+2028, lone CR or a BOM. Browser edits keep the original line ends.
+- Archives with too many entries are refused before they are loaded. More Windows device names are refused.
+- GitHub downloads may be slow as long as data keeps arriving; a download that is cut off is reported.
+- AI: 10-minute default limit, installed models offered in Settings, progress shown, cloud models refused.
+- CORS allows no other origin by default. Deeply nested JSON returns 422 instead of 500.
+- Tests pass on Windows; a missing Ruff is a test failure instead of a skip.
+
 ## 0.1.0 (first build, unreleased)
 
 - Hardened ZIP import and public-GitHub import (download path tested against a stub only).

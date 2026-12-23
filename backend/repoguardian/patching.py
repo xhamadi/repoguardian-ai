@@ -18,14 +18,18 @@ from __future__ import annotations
 import ast
 import difflib
 import hashlib
+import io
+from collections.abc import Iterator
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from repoguardian.core.errors import PatchInvalid
+from repoguardian.core.util import source_lines
 
 MAX_FILE_BYTES = 1024 * 1024
 MAX_CHANGED_LINES = 2000
 PYTHON_SUFFIXES = (".py", ".pyi")
+BOM = "\ufeff"
 
 
 @dataclass
@@ -94,7 +98,7 @@ def read_excerpt(
         text, _ = read_source_text(root, rel_path)
     except PatchInvalid:
         return None
-    lines = text.splitlines(keepends=True)
+    lines = source_lines(text)
     if not lines or line < 1 or line > len(lines):
         return None
     start = max(1, line - before)
@@ -111,7 +115,7 @@ def read_excerpt(
 
 def splice_lines(original: str, start: int, end: int, replacement: str) -> str:
     """Replace 1-based inclusive lines ``start..end`` of ``original`` with ``replacement``."""
-    lines = original.splitlines(keepends=True)
+    lines = source_lines(original)
     if not (1 <= start <= end <= len(lines)):
         raise ValueError("line range is outside the file")
     crlf = "\r\n" in original
@@ -120,12 +124,50 @@ def splice_lines(original: str, start: int, end: int, replacement: str) -> str:
         rep += "\n"  # keep the line break the replaced block had
     if crlf:
         rep = rep.replace("\n", "\r\n")
-    return "".join(lines[: start - 1]) + rep + "".join(lines[end:])
+    result = "".join(lines[: start - 1]) + rep + "".join(lines[end:])
+    return BOM + result if original.startswith(BOM) and not result.startswith(BOM) else result
+
+
+def _unchanged_lines(old: list[str], new: list[str]) -> Iterator[tuple[int, int]]:
+    """Index pairs of lines present in both. The equal start and end are skipped first, which keeps a
+    small edit of a large file fast."""
+    shortest = min(len(old), len(new))
+    head = next((i for i in range(shortest) if old[i] != new[i]), shortest)
+    tail = next((i for i in range(shortest - head) if old[-1 - i] != new[-1 - i]), shortest - head)
+    yield from ((i, i) for i in range(head))
+    yield from ((len(old) - i, len(new) - i) for i in range(1, tail + 1))
+    middle = difflib.SequenceMatcher(None, old[head : len(old) - tail], new[head : len(new) - tail])
+    for a, b, size in middle.get_matching_blocks():
+        yield from ((head + a + i, head + b + i) for i in range(size))
+
+
+def restore_file_format(original: str, edited: str) -> str:
+    """Undo what a browser text box does to a file: it turns every line end into LF.
+
+    Lines the person did not change get their original line end back; new or changed lines get the
+    file's most common one. A lost UTF-8 byte order mark is restored too. Without this, a one-line
+    edit of a CRLF file would produce a diff that touches every line.
+    """
+    if original.startswith(BOM) and not edited.startswith(BOM):
+        edited = BOM + edited
+    if "\r" not in original or "\r" in edited:
+        return edited
+    old, new = source_lines(original), source_lines(edited)
+    ends = [ln[len(ln.rstrip("\r\n")):] for ln in old]
+    usual = max(("\r\n", "\n", "\r"), key=ends.count)
+    result = [ln[:-1] + usual if ln.endswith("\n") else ln for ln in new]
+    old_text, new_text = [ln.rstrip("\r\n") for ln in old], [ln.rstrip("\n") for ln in new]
+    if ends.count(usual) < len([e for e in ends if e]):  # mixed line ends: match lines up one by one
+        for a, b in _unchanged_lines(old_text, new_text):
+            if ends[a] and new[b].endswith("\n"):
+                result[b] = old[a]
+    return "".join(result)
 
 
 def _diff_lines(text: str) -> list[str]:
-    lines = text.splitlines(keepends=True)
-    if lines and not lines[-1].endswith(("\n", "\r")):
+    # git ends a diff line at LF only. Splitting anywhere else (form feed, U+2028, a lone CR) corrupts the patch.
+    lines = io.StringIO(text, newline="\n").readlines()
+    if lines and not lines[-1].endswith("\n"):
         lines[-1] += "\n\\ No newline at end of file\n"
     return lines
 
@@ -173,16 +215,16 @@ def validate_proposed_change(
     add("no_nul_bytes", "\x00" not in proposed, "Proposed content must not contain NUL bytes.")
     add("changes_something", proposed != original, "The proposal must differ from the original.")
 
-    if rel_path.endswith(PYTHON_SUFFIXES):
+    if rel_path.casefold().endswith(PYTHON_SUFFIXES):
         try:
-            ast.parse(proposed)
+            ast.parse(proposed.removeprefix(BOM))  # Python accepts a BOM in a file but not in a str
             add("python_syntax", True, "Proposed Python parses. This does not show the change is correct.")
         except (SyntaxError, ValueError, RecursionError, MemoryError) as exc:
             where = f" (line {exc.lineno})" if isinstance(exc, SyntaxError) and exc.lineno else ""
             add("python_syntax", False, f"Proposed Python does not parse{where}.")
 
     result.diff = make_unified_diff(rel_path, original, proposed)
-    changed = sum(1 for ln in result.diff.splitlines() if ln[:1] in "+-" and not ln.startswith(("+++", "---")))
+    changed = sum(1 for ln in result.diff.split("\n") if ln.startswith(("+", "-")) and not ln.startswith(("+++", "---")))
     add(
         "change_is_bounded",
         changed <= MAX_CHANGED_LINES,

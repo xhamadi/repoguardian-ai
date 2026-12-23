@@ -50,7 +50,7 @@ Errors always look like `{"error": {"code": "...", "message": "...", "details": 
 
 | Method | Path | Body |
 | --- | --- | --- |
-| GET | `/ai/status` | `{enabled, state: ready|model_missing|unavailable, model, installed_models, detail}` |
+| GET | `/ai/status` | `{enabled, state: ready|model_missing|cloud_model|unavailable, model, installed_models, model_loaded, detail}` |
 | POST | `/ai/explain` | `{finding_id}` -> structured explanation (saved) |
 | POST | `/ai/ask` | `{finding_id, question<=500 chars}` -> one answer (not saved) |
 | POST | `/ai/propose-fix` | `{finding_id, objective?}` -> 201 proposal |

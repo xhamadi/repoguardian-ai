@@ -47,11 +47,12 @@ class AISettings(BaseModel):
     enabled: bool = True
     base_url: str = "http://127.0.0.1:11434"
     model: str = Field(default="qwen2.5-coder:1.5b", pattern=r"^[A-Za-z0-9._:/-]{1,100}$")
-    timeout_s: float = Field(default=120.0, gt=0, le=600)
+    # A 4.7 GB model needed 218 s for one answer on a 12 GB laptop without a GPU, plus time to load.
+    timeout_s: float = Field(default=600.0, gt=0, le=1800)
     num_ctx: int = Field(default=4096, ge=512, le=32768)
     max_context_chars: int = Field(default=6000, ge=500, le=50_000)
     max_response_bytes: int = 1024 * 1024
-    # Source code is only ever sent to loopback unless this is set deliberately.
+    # Source code only goes to loopback, and never to an Ollama cloud model, unless this is set deliberately.
     allow_remote: bool = False
 
 
@@ -62,7 +63,7 @@ class UserSettings(BaseModel):
 
     ai_enabled: bool = True
     ai_model: str = Field(default="qwen2.5-coder:1.5b", pattern=r"^[A-Za-z0-9._:/-]{1,100}$")
-    ai_timeout_s: float = Field(default=120.0, gt=0, le=600)
+    ai_timeout_s: float = Field(default=600.0, gt=0, le=1800)
     ai_num_ctx: int = Field(default=4096, ge=512, le=32768)
     ai_max_context_chars: int = Field(default=6000, ge=500, le=50_000)
     scan_tool_timeout_s: float = Field(default=120.0, ge=5, le=1800)
@@ -71,7 +72,7 @@ class UserSettings(BaseModel):
 
 class Settings(BaseModel):
     data_dir: Path
-    frontend_origin: str = "http://localhost:5173"
+    frontend_origin: str | None = None  # extra origin allowed by CORS; the bundled UI needs none
     import_limits: ImportLimits = Field(default_factory=ImportLimits)
     scan_limits: ScanLimits = Field(default_factory=ScanLimits)
     ai: AISettings = Field(default_factory=AISettings)
@@ -92,7 +93,7 @@ class Settings(BaseModel):
     @classmethod
     def from_env(cls) -> Settings:
         data_dir = Path(os.environ.get("REPOGUARDIAN_DATA_DIR", "data")).expanduser().resolve()
-        origin = os.environ.get("REPOGUARDIAN_FRONTEND_ORIGIN", "http://localhost:5173")
+        origin = os.environ.get("REPOGUARDIAN_FRONTEND_ORIGIN") or None
         ai = AISettings(
             enabled=os.environ.get("REPOGUARDIAN_AI_ENABLED", "1").lower() not in ("0", "false", "no", "off"),
             base_url=os.environ.get("REPOGUARDIAN_OLLAMA_URL", AISettings().base_url),

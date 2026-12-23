@@ -90,3 +90,22 @@ def test_syntax_errors_are_skipped_and_reported_in_detail(tmp_path):
 def test_always_available():
     info = AstAnalyzer().probe()
     assert info.available and info.version == "1"
+
+
+def test_very_long_elif_chain_does_not_disable_the_analyzer(tmp_path):
+    chain = "def f(x):\n    if x == 0:\n        return 0\n" + "".join(
+        f"    elif x == {i}:\n        return {i}\n" for i in range(1, 3000)
+    )
+    out = run(tmp_path, {"a_chain.py": chain, "deep.py": DEEP, "args.py": MANY_ARGS})
+    assert out.result.status == "ok"
+    assert {("deep.py", "RG003"), ("args.py", "RG002")} <= rules(out)  # other files keep their findings
+
+
+def test_nesting_depth_is_measured_exactly(tmp_path):
+    out = run(tmp_path, {"deep.py": DEEP})
+    assert out.findings[0].native["measured"] == 5
+
+
+def test_reports_which_files_it_missed(tmp_path):
+    out = run(tmp_path, {"broken.py": "def (:\n", "ok.py": OK})
+    assert (out.result.files_analyzed, out.result.files_missed, out.result.missed_examples) == (1, 1, ["broken.py"])

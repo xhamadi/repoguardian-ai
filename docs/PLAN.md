@@ -9,27 +9,31 @@ Rules that apply to every phase: only free tools, ask before big downloads, no p
 
 Goal: a fresh clone works on Windows with no manual steps, and the main security claim is true.
 
-- [ ] H1: find Ruff in the running Python's own environment (`Scripts` folder or `python -m ruff`), not only on `PATH`.
+- [x] H1: find Ruff in the running Python's own environment (`Scripts` folder or `python -m ruff`), not only on `PATH`.
       Make the tests use the same lookup, so Ruff tests can no longer be skipped silently.
-- [ ] H2: scan every Python file that was imported. Ruff: `--no-respect-gitignore` and an exclude list the project
+- [x] H2: scan every Python file that was imported. Ruff: `--no-respect-gitignore` and an exclude list the project
       controls. Bandit: explicit `-x` and an explicit empty config so `.bandit` files are ignored.
-- [ ] H2: compare each tool's file list with the imported list, and show "N files not analysed" in the UI and report.
-- [ ] H3: make the nesting check iterative, and isolate errors per file.
-- [ ] H4: make the tests' `write_repo` helper write exact bytes; add `.gitattributes`.
-- [ ] M1: split diffs on `\n` only, and keep a file's original line endings and BOM.
-- [ ] M2: count ZIP entries from the end-of-archive record before `zipfile` loads them all.
-- [ ] M3: raise the default AI timeout, offer the installed models in Settings, show progress while a model loads.
-- [ ] M4: make the GitHub download limit depend on progress (stalled for N seconds), not 60 seconds in total.
-- [ ] M7, L1 to L4: quoting in `run-tests.ps1`, JSON depth error, `.PY` files, Windows names, warning for cloud models.
+- [x] H2: compare each tool's file list with the imported list, and show "N files not analysed" in the UI and report.
+- [x] H3: make the nesting check iterative, and isolate errors per file.
+- [x] H4: make the tests' `write_repo` helper write exact bytes; add `.gitattributes`.
+- [x] M1: split diffs on `\n` only, and keep a file's original line endings and BOM.
+- [x] M2: count ZIP entries from the end-of-archive record before `zipfile` loads them all.
+- [x] M3: raise the default AI timeout, offer the installed models in Settings, show progress while a model loads.
+- [x] M4: make the GitHub download limit depend on progress (stalled for N seconds), not 60 seconds in total.
+- [x] M7, L1 to L4: quoting in `run-tests.ps1`, JSON depth error, `.PY` files, Windows names, warning for cloud models.
+
+Status and test results: see "Status after phase 1" in [REVIEW.md](REVIEW.md).
 
 Done when: `setup.ps1` followed by `run-tests.ps1` passes on Windows with only the symlink tests skipped.
 
 ## Phase 2: Tests that prove the claims
 
-- [ ] One regression test for every High and Medium finding, written so that it fails on today's code.
+- [ ] One regression test for every High and Medium finding. Phase 1 added tests for the code findings (H1 to H3, M1, M2,
+      M4, L1 to L4, parts of M3); M7 is only covered by running the script with `-E2E`.
 - [ ] A "hostile repository" test set: hidden folders, `.gitignore`, `.bandit`, suppression comments, deep nesting,
       files that write a marker if they are ever executed.
-- [ ] Apply every exported patch with real `git apply` (LF, CRLF, form feed, U+2028, BOM, no final newline).
+- [x] Apply exported patches with real `git apply` (LF, CRLF, form feed, U+2028, BOM, no final newline). Done in phase 1.
+- [ ] Browser checks for the new "not analysed" warning, AI progress and model suggestions.
 - [ ] Fix the browser check that expects Bandit to be missing; let it accept an installed Chrome.
 - [ ] Measure coverage with `pytest-cov` and publish the real number.
 - [ ] Measure AI quality: about 20 findings with known correct explanations, results published whatever they are.

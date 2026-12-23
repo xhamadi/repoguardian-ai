@@ -1,0 +1,6 @@
+# Same bytes on every system: tests and hashes depend on exact line ends.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.pdf binary
+*.ico binary

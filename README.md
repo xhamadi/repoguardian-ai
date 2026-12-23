@@ -20,7 +20,9 @@ Import repository -> Scan -> Inspect findings -> Explain with AI (optional) -> P
   validated defensively and unpacked into app storage. Your original files are never touched.
 - **Scans** Python code with [Ruff](https://docs.astral.sh/ruff/) (errors, pyflakes, bugbear), [Bandit](https://bandit.readthedocs.io/)
   (security, when installed) and three built-in AST heuristics (long function, too many parameters, deep nesting).
-  Imported code is **never executed**. The repository's own lint configuration and `noqa`/`nosec` comments cannot hide findings.
+  Imported code is **never executed**. The repository's own lint configuration,
+  `noqa`/`nosec` comments and folder names cannot hide an imported file; files a tool could not read are listed in the scan
+  result. Folders such as `venv` and `node_modules` are not imported at all, and the import summary counts what was skipped.
 - **Reviews** findings in a browser UI: filter, search, sort, view the code, and record a review status.
 - **Explains** findings with an **optional** local model through [Ollama](https://ollama.com) (default `qwen2.5-coder:1.5b`).
   AI output is validated against a schema, labelled unverified, and the app works fully without it.
