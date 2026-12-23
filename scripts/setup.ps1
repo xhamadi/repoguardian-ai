@@ -6,7 +6,7 @@
   prints a health report. It does NOT change system-wide settings (execution policy, PATH, registry, services).
   If PowerShell refuses to run this file, run it for this one process only:
       powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup.ps1
-  STATUS: written on Linux and NOT yet run on Windows. Report problems before relying on it.
+  STATUS: run on Windows 11.
 #>
 [CmdletBinding()]
 param(
@@ -46,7 +46,7 @@ if (-not (Test-Path $venvPython)) {
 $req = if ($SkipDev) { 'requirements.txt' } else { 'requirements-dev.txt' }
 Write-Host "Installing $req (needs internet access to PyPI) ..."
 & $venvPython -m pip install --upgrade pip
-& $venvPython -m pip install -r (Join-Path $root "backend\$req")
+& $venvPython -m pip install -r (Join-Path $root "backend\$req") -c (Join-Path $root 'backend\requirements.lock')
 if ($LASTEXITCODE -ne 0) { Write-Error 'Dependency installation failed. Check your connection or proxy settings.' }
 
 Push-Location (Join-Path $root 'backend')
@@ -58,4 +58,4 @@ try {
 } finally { Pop-Location }
 
 Write-Host "`nSetup finished. Next: scripts\start-backend.ps1, then open http://127.0.0.1:8000/"
-Write-Host "Optional AI: install Ollama from https://ollama.com and run:  ollama pull qwen2.5-coder:1.5b"
+Write-Host "Optional AI: install Ollama from https://ollama.com, then choose an installed model in Settings."

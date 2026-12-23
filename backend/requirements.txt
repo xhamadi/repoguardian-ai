@@ -1,8 +1,7 @@
-# Runtime dependencies. Python 3.12+ (this build was developed and tested on Python 3.13; see docs/LIMITATIONS.md).
-# Versions in the comments are the ones the test suite actually ran against.
-starlette>=1.7,<2          # tested: 1.7.0  (HTTP API + static UI; FastAPI is NOT used)
-uvicorn>=0.54              # tested: 0.54.0
-pydantic>=2.13,<3          # tested: 2.13.5
-python-multipart>=0.0.32   # tested: 0.32 (ZIP upload parsing)
-ruff>=0.16                 # tested: 0.16.9 (static analysis, run as an external process)
-bandit>=1.7.9              # NOT exercised against a real install in this build; parser tested on a fixture only
+# Runtime dependencies. Python 3.12+. The exact versions the tests ran with are in requirements.lock.
+starlette>=1.7,<2          # (HTTP API + static UI; FastAPI is NOT used)
+uvicorn>=0.54
+pydantic>=2.13,<3
+python-multipart>=0.0.32   # (ZIP upload parsing)
+ruff>=0.16                 # (static analysis, run as an external process)
+bandit>=1.7.9              # (security checks, run as an external process)

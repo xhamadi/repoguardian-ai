@@ -1,5 +1,5 @@
 ; Inno Setup 6 script. Build with scripts\build-exe.ps1 (it passes /DAppVersion=...).
-; STATUS: written on Linux and never compiled. Installs per user, so no administrator rights are needed.
+; STATUS: never compiled. Installs per user, so no administrator rights are needed.
 #ifndef AppVersion
   #define AppVersion "0.1.0"
 #endif
@@ -9,7 +9,7 @@
 AppId={{CBB6C85B-52A7-473C-90FF-A078804C7388}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=RepoGuardian AI contributors
+AppPublisher=Hammad Hassan
 DefaultDirName={autopf}\RepoGuardianAI
 DefaultGroupName={#AppName}
 PrivilegesRequired=lowest

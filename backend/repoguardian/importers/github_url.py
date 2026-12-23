@@ -1,8 +1,8 @@
 """Strict parsing of public GitHub repository URLs.
 
 This module only *validates* and *constructs* URLs. It performs no network
-access. The archive download itself is not implemented in this build; when it
-is, it must call `is_allowed_download_url` on every redirect hop.
+access. The download itself is in ``github_download.py``, which calls
+``is_allowed_download_url`` on every redirect hop.
 """
 
 from __future__ import annotations
