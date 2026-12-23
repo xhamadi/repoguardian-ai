@@ -51,7 +51,9 @@ jobs:
       - run: python -m pytest --junitxml=results.xml
         working-directory: backend
       # A skipped Ruff, Bandit or git test would make a green run meaningless. Only Windows may skip the symlink tests.
-      - run: python scripts/check_skips.py backend/results.xml ${{ runner.os == 'Windows' && '--allow symlink' || '' }}
+      # Runs after a failure too, to show the failed tests as annotations.
+      - if: ${{ !cancelled() }}
+        run: python scripts/check_skips.py backend/results.xml ${{ runner.os == 'Windows' && '--allow symlink' || '' }}
 
   browser:
     name: Browser checks
