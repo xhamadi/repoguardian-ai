@@ -123,11 +123,19 @@ def test_many_long_paths_fit(service, tmp_path):
 
 
 def findings_by_file(service, scan_id):
-    found = {}
-    for page in range(1, 10):
-        for f in service.list_findings(scan_id, page=page)["items"]:
+    found, page = {}, 1
+    while items := service.list_findings(scan_id, page=page, page_size=200)["items"]:
+        for f in items:
             found.setdefault(f["file_path"], set()).add(f["rule_id"])
+        page += 1
     return found
+
+
+def test_a_file_with_many_findings_does_not_replace_the_others(service, tmp_path):
+    # Below the limit of 5,000 findings per scan. Above it, the list is cut off and the scan says so.
+    _, result = scan(service, tmp_path, {"a_noisy.py": "undefined_name()\n" * 900, "z_last.py": BAD})
+    found = findings_by_file(service, result["id"])
+    assert result["truncated"] is False and {"F821", "B602"} <= found["z_last.py"] and "a_noisy.py" in found
 
 
 SUPPRESSED = {

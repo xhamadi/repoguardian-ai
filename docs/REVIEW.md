@@ -41,6 +41,15 @@ Final check on 2026-12-24, after all changes (Windows 11, Python 3.14.6, Chrome 
 because of the time they take. Not tested: Linux, Python 3.12 and 3.13, the exe, the workflows, and AI-written fixes and test drafts
 in the app with a real model.
 
+## First run on GitHub (2026-12-23)
+
+The first CI run passed on Windows with Python 3.12 and failed on Linux in one test, with all three Python versions. Ruff on Linux can read a
+deeply nested file that is too much for it on Windows, and reported about 900 findings in it. The test read only the first 450 findings of
+a scan, so it missed the other files. The scan itself was correct; the test was fixed.
+
+Found on the way, **not fixed**: one file with more than 5,000 findings pushes the findings of other files out of the list. The scan says
+that the list was cut off. See [LIMITATIONS.md](LIMITATIONS.md).
+
 ## Status after phase 1 (2026-12-23, same machine)
 
 The rest of this document describes the state **before** the fixes. Fixed since then, each checked by running it:
