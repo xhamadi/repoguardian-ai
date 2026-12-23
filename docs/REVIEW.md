@@ -36,6 +36,11 @@ looks for this on every screen (30 checks in total).
 The four pages of the showcase in `site/` were checked with AccessAgent on a local server: 0 issues, 4 of 4 pages, axe-core rules and
 keyboard check, without its AI part. Automatic checks find only some accessibility problems. The site has not been published yet.
 
+Final check on 2026-12-24, after all changes (Windows 11, Python 3.14.6, Chrome 159): Ruff clean, pytest 457 passed, 0 failed, 4 skipped
+(symbolic links), 30 of 30 browser checks, no broken links between the files. The backend tests were run in several parts side by side,
+because of the time they take. Not tested: Linux, Python 3.12 and 3.13, the exe, the workflows, and AI-written fixes and test drafts
+in the app with a real model.
+
 ## Status after phase 1 (2026-12-23, same machine)
 
 The rest of this document describes the state **before** the fixes. Fixed since then, each checked by running it:
