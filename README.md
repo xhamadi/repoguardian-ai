@@ -3,6 +3,7 @@
 > Reviews a Python repository you do not trust, on your own computer: it scans the code without ever running it, lets you
 > decide on every finding, and can ask a local AI model for explanations.
 
+[![CI](https://github.com/xhamadi/repoguardian-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xhamadi/repoguardian-ai/actions/workflows/ci.yml)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
@@ -73,7 +74,8 @@ Measured on 2026-12-23 on a Windows 11 laptop with Python 3.14.6.
 
 | What | Result | Evidence |
 | --- | --- | --- |
-| Backend tests | 457 passed, 4 skipped (symbolic links need extra rights on Windows) | [TESTING](docs/TESTING.md) |
+| Backend tests | 458 passed, 4 skipped (symbolic links need extra rights on Windows) | [TESTING](docs/TESTING.md) |
+| Same tests on GitHub, Windows and Linux, Python 3.12, 3.13 and 3.14 | All passed, none skipped on Linux | [CI run](https://github.com/xhamadi/repoguardian-ai/actions/runs/51419440602) |
 | Browser checks in Chrome | 30 of 30 | [TESTING](docs/TESTING.md) |
 | Coverage, lines and branches | 92% | [TESTING](docs/TESTING.md) |
 | Places tried to hide code from the scanners | 22, none worked after the fixes | [REVIEW](docs/REVIEW.md) |
@@ -118,7 +120,7 @@ Then open <http://127.0.0.1:8000/>. Or double-click `Start RepoGuardian.bat`, wh
 
 For AI explanations, install Ollama and choose one of your models in Settings. Help: [docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md).
 
-On Linux or macOS (an earlier version was tested on Linux, the current one not yet):
+On Linux (the automated tests pass there, daily use was not tried) or macOS (not tested):
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt -c backend/requirements-lock.txt

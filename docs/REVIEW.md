@@ -10,10 +10,9 @@ Decisions and steps that only the author can take:
 2. **Check the grades** in [evaluation/README.md](../evaluation/README.md). An AI assistant (Claude) gave them.
 3. **Check each university's rules on AI tools** (M6).
 4. **Check chapter 3 of the PDF** (SonarQube, Snyk, Semgrep, CodeQL). Its text comes from the first version; its facts were not checked again.
-5. **Create the GitHub repository and push**, when you want to. All links expect the name `xhamadi/repoguardian-ai`. Then:
-   - Settings > Pages > Source: "GitHub Actions".
+5. **Change two settings on GitHub:**
+   - Settings > Pages > Source: "GitHub Actions". Without it, the Pages workflow fails.
    - Settings > Security: switch on private vulnerability reporting, which [SECURITY.md](SECURITY.md) refers to.
-   - Watch the first CI run. **No workflow has ever run**, so expect something to fix. Add the CI badge after the first green run.
 6. **Merge the branch `link-repoguardian` in AccessAgent** and push it, after this site is online. Before that, its link would be dead.
 7. Optional: run "Build Windows exe" under Actions. The exe has never been built.
 
@@ -23,7 +22,7 @@ Decisions and steps that only the author can take:
 | --- | --- |
 | M5 | The PDF was corrected and exported again. It now has an [HTML source](documentation/index.html) |
 | M6 | README, site and PDF say how AI was used. No metadata was removed: the old pictures are unchanged in `docs/Screenshots` |
-| M8 | Workflows exist now, but have never run |
+| M8 | Fixed: CI passes on Windows and Linux with Python 3.12, 3.13 and 3.14, see the next section |
 | L5 | Versions pinned in `backend/requirements-lock.txt`; `pip-audit` found no known vulnerabilities |
 | L6 | "Hammad Hassan" in `LICENSE` and the installer script |
 | L7, L10 | Not changed, but listed in [LIMITATIONS.md](LIMITATIONS.md) |
@@ -41,11 +40,15 @@ Final check on 2026-12-24, after all changes (Windows 11, Python 3.14.6, Chrome 
 because of the time they take. Not tested: Linux, Python 3.12 and 3.13, the exe, the workflows, and AI-written fixes and test drafts
 in the app with a real model.
 
-## First run on GitHub (2026-12-23)
+## CI on GitHub (2026-12-23)
 
 The first CI run passed on Windows with Python 3.12 and failed on Linux in one test, with all three Python versions. Ruff on Linux can read a
 deeply nested file that is too much for it on Windows, and reported about 900 findings in it. The test read only the first 450 findings of
 a scan, so it missed the other files. The scan itself was correct; the test was fixed.
+
+After that, [the run for commit `1155662`](https://github.com/xhamadi/repoguardian-ai/actions/runs/51419440602) passed in all nine jobs: backend tests on Windows and Linux with Python 3.12, 3.13 and
+3.14, browser checks on Linux, Ruff and Bandit, and `pip-audit`. No test was skipped on Linux, so the symbolic link tests have now run too.
+This replaces the "Not tested: Linux, Python 3.12 and 3.13" in the older sections of this document.
 
 Found on the way, **not fixed**: one file with more than 5,000 findings pushes the findings of other files out of the list. The scan says
 that the list was cut off. See [LIMITATIONS.md](LIMITATIONS.md).

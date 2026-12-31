@@ -22,6 +22,7 @@ Fixes from the review in [REVIEW.md](REVIEW.md):
 - Exact package versions are pinned in `backend/requirements-lock.txt`.
 - Documentation rewritten from what was observed on Windows. PHASE_STATUS was merged into [TESTING.md](TESTING.md).
 - The Overview page no longer prints the word "null" under its heading.
+- CI on GitHub: tests on Windows and Linux with Python 3.12, 3.13 and 3.14, browser checks and a dependency audit.
 - Tests pass on Windows; a missing Ruff is a test failure instead of a skip.
 
 ## 0.1.0 (first build, unreleased)

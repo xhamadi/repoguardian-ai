@@ -63,9 +63,9 @@ Results: "Status after phase 2" in [REVIEW.md](REVIEW.md).
 - [x] Browser checks with Playwright on Ubuntu, screenshots kept as artifacts. This downloads nothing to the laptop.
 - [x] `pip-audit` and Bandit on RepoGuardian's own code; Dependabot.
 - [x] Optional: a manual workflow that builds the Windows exe. Do not mention an exe in the README until it has run.
-- [ ] Add the CI badge only after the first green run.
+- [x] Add the CI badge only after the first green run.
 
-The files are written and their commands were tried on Windows, but **no workflow has ever run**. That needs a push.
+CI is green since 2026-12-23. The workflow that builds the exe has never run.
 
 ## Phase 5: Professional README
 

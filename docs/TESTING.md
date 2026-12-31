@@ -8,14 +8,32 @@ Starlette 1.11.2, Chrome 159. Exact package versions: [requirements-lock.txt](..
 | Check | Result |
 | --- | --- |
 | `ruff check` on the backend | Clean |
-| Backend tests (`pytest`) | 457 passed, 0 failed, 4 skipped |
+| Backend tests (`pytest`) | 458 passed, 0 failed, 4 skipped |
 | Browser checks (`e2e/`) | 30 of 30 |
 | Coverage of `backend/repoguardian`, lines and branches | 92% |
 | `pip-audit` on the pinned versions | No known vulnerabilities |
 | `setup.ps1`, `start-backend.ps1`, `start-frontend.ps1`, `Start RepoGuardian.bat` in a fresh clone, path with a space | Work |
 
-The 4 skipped tests need the right to create symbolic links, which Windows does not give to normal users. They are meant to
-run on Linux in CI.
+The 4 skipped tests need the right to create symbolic links, which Windows does not give to normal users. They run on
+Linux in CI.
+
+## On GitHub: Linux, and Python 3.12 and 3.13
+
+[CI run of 2026-12-23](https://github.com/xhamadi/repoguardian-ai/actions/runs/51419440602), commit `1155662`, all nine jobs passed:
+
+| Job | Python 3.12 | Python 3.13 | Python 3.14 |
+| --- | --- | --- | --- |
+| Backend tests, Windows | Passed | Passed | Passed |
+| Backend tests, Linux (Ubuntu) | Passed | Passed | Passed |
+
+| Job, on Linux | Result |
+| --- | --- |
+| Browser checks, Chromium | Passed |
+| Ruff, and Bandit on RepoGuardian's own code | Passed |
+| `pip-audit` | Passed |
+
+A skipped test fails the job on Linux, so the 4 symbolic link tests did run and pass there. On Windows only those 4 may be skipped.
+The two runs before this one failed on Linux because of a mistake in one test, see [REVIEW.md](REVIEW.md).
 
 ## Run them yourself
 
@@ -64,7 +82,8 @@ The full list is in [REVIEW.md](REVIEW.md).
 
 ## Not tested
 
-- Linux and macOS with the current version, and Python 3.12 and 3.13. CI is prepared for Linux and these versions, but has not run yet.
+- macOS. On Linux only the automated tests were run: no daily use, no real AI model, no real GitHub import.
+- Python 3.12 and 3.13 outside the automated tests.
 - The Windows `.exe` and the installer. They have never been built.
 - AI fix proposals and AI test drafts with a real model, and any model other than `llama3`.
 - Firefox and Safari, screen readers, and very large repositories.

@@ -1,7 +1,7 @@
 # Setup on Windows 10/11
 
 > Run and checked on Windows 11 with Python 3.14.6, from a fresh clone in a folder with a space in its name.
-> Windows 10 and Python 3.12 and 3.13 have not been tried.
+> The automated tests also pass on GitHub with Python 3.12 and 3.13. Windows 10 has not been tried.
 
 ## Requirements
 
