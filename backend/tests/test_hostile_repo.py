@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from repoguardian import services
 from repoguardian.core.config import AISettings
 from repoguardian.reports import render_markdown
 from repoguardian.scanner.ast_analyzer import AstAnalyzer
@@ -131,11 +132,40 @@ def findings_by_file(service, scan_id):
     return found
 
 
-def test_a_file_with_many_findings_does_not_replace_the_others(service, tmp_path):
-    # Below the limit of 5,000 findings per scan. Above it, the list is cut off and the scan says so.
+@pytest.mark.parametrize("limit, cut", [(5000, False), (500, True)])
+def test_a_file_with_many_findings_does_not_replace_the_others(service, tmp_path, limit, cut):
+    # The findings in a_noisy.py and the F821 in z_last.py have the same severity.
+    service.settings.scan_limits.max_findings = limit
     _, result = scan(service, tmp_path, {"a_noisy.py": "undefined_name()\n" * 900, "z_last.py": BAD})
     found = findings_by_file(service, result["id"])
-    assert result["truncated"] is False and {"F821", "B602"} <= found["z_last.py"] and "a_noisy.py" in found
+    assert {"F821", "B602"} <= found["z_last.py"] and "a_noisy.py" in found
+    assert result["truncated"] is cut and result["status"] == ("completed_with_warnings" if cut else "completed")
+    ruff = result["analyzers"][0]
+    assert ruff["finding_count"] == 901
+    if cut:
+        assert result["finding_count"] == limit and "a_noisy.py" in ruff["detail"] and "z_last.py" not in ruff["detail"]
+
+
+def test_a_file_with_many_findings_is_read_only_once(service, tmp_path, monkeypatch):
+    # It used to be read again for every finding, so one file could keep a scan busy for minutes.
+    reads = []
+    original = services.read_source_lines
+    monkeypatch.setattr(services, "read_source_lines", lambda root, rel: reads.append(rel) or original(root, rel))
+    _, result = scan(service, tmp_path, {"a_noisy.py": "undefined_name()\n" * 300, "z_last.py": BAD})
+    assert sorted(reads) == ["a_noisy.py", "z_last.py"] and result["finding_count"] > 300
+    assert all(f["snippet"] for f in service.list_findings(result["id"])["items"])
+
+
+@pytest.mark.parametrize("tool, line", [("ruff", "undefined_name()\n"), ("bandit", "exec(1)\n")])
+def test_a_file_that_floods_a_tools_output_costs_only_itself(service, tmp_path, tool, line):
+    service.settings.scan_limits.max_tool_output_bytes = 100_000  # 32 MB by default, about 50,000 findings
+    files = {"a_flood.py": line * 1000, "m_ok.py": BAD, "z_last.py": BAD}
+    _, result = scan(service, tmp_path, files)
+    flooded = next(a for a in result["analyzers"] if a["tool"] == tool)
+    found = findings_by_file(service, result["id"])
+    assert flooded["status"] == "ok" and flooded["missed_examples"] == ["a_flood.py"] and "too many" in flooded["detail"]
+    assert all({"F821", "B602"} <= found[name] for name in ("m_ok.py", "z_last.py"))
+    assert result["status"] == "completed_with_warnings"
 
 
 SUPPRESSED = {

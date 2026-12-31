@@ -55,26 +55,33 @@ def clip(text: str, limit: int = 2000) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-def read_snippet(root: Path, rel_path: str, line: int, context: int = 2) -> tuple[str | None, int | None]:
-    """Read a few lines around ``line`` without ever leaving ``root`` or following symlinks."""
-    if line < 1:
-        return None, None
+def read_source_lines(root: Path, rel_path: str) -> list[str]:
+    """The lines of one source file, without ever leaving ``root`` or following symlinks. Empty if not readable."""
     try:
         root_resolved = root.resolve()
         path = (root / rel_path)
         if path.is_symlink():
-            return None, None
+            return []
         resolved = path.resolve()
         if root_resolved not in resolved.parents or not resolved.is_file():
-            return None, None
+            return []
         with open(resolved, "rb") as fh:
             data = fh.read(_MAX_READ_BYTES)
     except OSError:
-        return None, None
-    lines = [ln.rstrip("\r\n") for ln in source_lines(data.decode("utf-8", errors="replace"))]
-    if line > len(lines):
+        return []
+    return [ln.rstrip("\r\n") for ln in source_lines(data.decode("utf-8", errors="replace"))]
+
+
+def snippet_around(lines: list[str], line: int, context: int = 2) -> tuple[str | None, int | None]:
+    """A few lines around ``line`` and the number of the first one."""
+    if line < 1 or line > len(lines):
         return None, None
     start = max(1, line - context)
     end = min(len(lines), line + context)
     snippet = "\n".join(ln[:_MAX_SNIPPET_LINE] for ln in lines[start - 1 : end])
     return snippet[:_MAX_SNIPPET_CHARS], start
+
+
+def read_snippet(root: Path, rel_path: str, line: int, context: int = 2) -> tuple[str | None, int | None]:
+    """``snippet_around`` for a single finding."""
+    return snippet_around(read_source_lines(root, rel_path), line, context)

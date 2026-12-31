@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+from collections import Counter
 
 import pytest
 
@@ -16,6 +17,7 @@ from repoguardian.core.errors import ArchiveRejected, NotFound, ScanBusy
 from repoguardian.scanner.ast_analyzer import AstAnalyzer
 from repoguardian.scanner.bandit_analyzer import BanditAnalyzer
 from repoguardian.scanner.base import Analyzer, AnalyzerOutput
+from repoguardian.scanner.limits import share_limit
 from repoguardian.scanner.models import AnalyzerResult, Finding, ToolInfo
 from repoguardian.scanner.ruff_analyzer import RuffAnalyzer
 from repoguardian.services import RepoGuardianService
@@ -163,6 +165,21 @@ def test_finding_cap_marks_scan_truncated(tmp_path):
     scan = svc.run_scan(repo["id"])
     assert scan["truncated"] is True and scan["finding_count"] == 2
     assert svc.list_findings(scan["id"])["total"] == 2
+
+
+def test_finding_cap_is_shared_between_the_files():
+    def make(path, count, severity="low"):
+        return [fake_finding(i).model_copy(update={"file_path": path, "severity": severity}) for i in range(count)]
+
+    findings = [*make("noisy.py", 50, "high"), *make("a.py", 3), *make("b.py", 1, "info"), *make("c.py", 20, "medium")]
+    kept, dropped = share_limit(findings, 20)
+    count = Counter(f.file_path for f in kept)
+    assert len(kept) == 20 and len(kept) + len(dropped) == len(findings)
+    assert count["a.py"] == 3 and count["b.py"] == 1 and count["noisy.py"] == count["c.py"] == 8
+    assert share_limit(findings, 74) == (findings, [])
+    # More files than places: the most severe findings win, and nothing is lost without being counted.
+    kept, dropped = share_limit([*make("low.py", 1), *make("high.py", 1, "high"), *make("mid.py", 1, "medium")], 2)
+    assert [f.file_path for f in kept] == ["high.py", "mid.py"] and [f.file_path for f in dropped] == ["low.py"]
 
 
 def test_only_one_scan_runs_at_a_time(tmp_path):

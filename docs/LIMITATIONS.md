@@ -18,8 +18,9 @@
 - Ruff reads UTF-8 only. A Python file in another encoding is listed as "not analysed" by Ruff.
 - Archives over 50 MB, 200 MB unpacked, or 10,000 files are refused.
 - GitHub import works for public repositories only and does not use tokens.
-- **At most 5,000 findings are kept per scan**, the most severe first. A file made to cause thousands of findings can push out findings
-  of other files. The scan result and the report say when the list was cut off, but not which files are affected.
+- **At most 5,000 findings are kept per scan.** The files take turns, so a file with thousands of findings cannot push out those of other
+  files. With more than 5,000 affected files, the most severe findings win. The scan result and the report say how many findings are missing
+  and name the files that lost the most. A file that makes Ruff or Bandit print more than 32 MB is listed as "not analysed" by that tool.
 - One scan at a time, and a running scan cannot be cancelled. Each tool stops after 120 seconds.
 - An AI answer takes one to several minutes on a laptop without a graphics card.
 - Secrets are removed from AI prompts on a best-effort basis; some will be missed.

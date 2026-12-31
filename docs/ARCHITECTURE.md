@@ -55,7 +55,7 @@ nothing is ever verified by execution).
 2. Python files are enumerated from the stored copy (symlinks and ignored directories skipped).
 3. Each analyzer runs and returns findings or a status (`ok`, `unavailable`, `failed`, `timeout`). A missing analyzer is
    reported in the result, never hidden.
-4. Findings are normalised, capped (`max_findings`), stored, and the scan status is `completed` or
+4. Findings are normalised, capped (`max_findings`, shared fairly between the files), stored, and the scan status is `completed` or
    `completed_with_warnings`.
 
 ## Why Starlette and the standard library

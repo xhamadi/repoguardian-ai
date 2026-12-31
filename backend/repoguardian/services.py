@@ -29,8 +29,9 @@ from repoguardian.importers.zip_import import import_zip
 from repoguardian.review import ReviewService
 from repoguardian.scanner.base import Analyzer, AnalyzerOutput, ScanContext
 from repoguardian.scanner.files import is_python_file, iter_python_files
+from repoguardian.scanner.limits import note_dropped, share_limit
 from repoguardian.scanner.models import AnalyzerResult, Finding
-from repoguardian.scanner.normalize import SEVERITY_RANK, read_snippet
+from repoguardian.scanner.normalize import SEVERITY_RANK, read_source_lines, snippet_around
 from repoguardian.scanner.registry import default_analyzers
 from repoguardian.storage.store import Store
 
@@ -279,12 +280,14 @@ class RepoGuardianService:
                 findings, results = self._run_analyzers(
                     ScanContext(root=root, limits=limits, python_files=python_files)
                 )
+                findings, dropped = share_limit(findings, limits.max_findings)
+                truncated = bool(dropped)
+                for result in results:
+                    note_dropped(result, [f for f in dropped if f.tool == result.tool], limits.max_findings)
                 findings = self._finalize_findings(root, findings)
-                truncated = len(findings) > limits.max_findings
-                findings = findings[: limits.max_findings]
                 self.store.add_findings(scan_id, repo_id, findings)
                 ok = [r for r in results if r.status == "ok"]
-                complete = len(ok) == len(results) and not any(r.files_missed for r in results)
+                complete = len(ok) == len(results) and not truncated and not any(r.files_missed for r in results)
                 status = "failed" if not ok else "completed" if complete else "completed_with_warnings"
                 self.store.finish_scan(
                     scan_id,
@@ -332,8 +335,12 @@ class RepoGuardianService:
     def _finalize_findings(root: Path, findings: list[Finding]) -> list[Finding]:
         """Attach bounded source snippets and order most severe first."""
         enriched = []
-        for f in findings:
-            snippet, start = read_snippet(root, f.file_path, f.line)
+        lines: list[str] = []
+        current = None
+        for f in sorted(findings, key=lambda f: f.file_path):  # read each file once, and hold only one in memory
+            if f.file_path != current:
+                current, lines = f.file_path, read_source_lines(root, f.file_path)
+            snippet, start = snippet_around(lines, f.line)
             enriched.append(f.model_copy(update={"snippet": snippet, "snippet_start_line": start}))
         enriched.sort(key=lambda f: (-SEVERITY_RANK[f.severity], f.file_path, f.line, f.rule_id))
         return enriched

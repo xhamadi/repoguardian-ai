@@ -6,6 +6,9 @@ written by RepoGuardian, so nothing in the repository can configure it:
   * ``-x`` replaces Bandit's default exclude list, which skips ``.eggs``, ``CVS`` and others.
   * ``include`` covers ``.pyi`` and upper-case suffixes, which Bandit skips by default.
 ``--ignore-nosec`` (default) stops ``# nosec`` comments from hiding findings.
+
+A file with a huge number of findings can exceed the output limit. The files are then
+checked in halves until only the files that cause it are left out.
 """
 
 from __future__ import annotations
@@ -15,13 +18,15 @@ import json
 import re
 import sys
 import tempfile
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
 from repoguardian.scanner.base import Analyzer, AnalyzerOutput, ScanContext, coverage
+from repoguardian.scanner.isolate import Isolated, isolate_problem_files
 from repoguardian.scanner.models import AnalyzerResult, Finding, ToolInfo
 from repoguardian.scanner.normalize import clip, relative_posix, severity_for_bandit
-from repoguardian.scanner.runner import PROBE_TIMEOUT_S, ToolUnavailable, find_tool, run_tool
+from repoguardian.scanner.runner import PROBE_TIMEOUT_S, RunResult, ToolUnavailable, find_tool, run_tool
 
 _VERSION_RE = re.compile(r"bandit\s+(\d+\.\d+\S*)", re.IGNORECASE)
 _AUTO = object()
@@ -29,6 +34,7 @@ _INI = b"[bandit]\n"
 _CONFIG = b'include: ["*.[pP][yY]", "*.[pP][yY][iI]"]\n'
 # Must not be empty (Bandit would fall back to its defaults). '<' cannot occur in an imported path.
 _EXCLUDE_NOTHING = "<exclude-nothing>"
+_MAX_COMMAND_CHARS = 25_000  # Windows allows 32,767; Bandit cannot read its targets from a file
 
 
 def parse_bandit_output(stdout: bytes, root: Path) -> tuple[list[Finding], int, int]:
@@ -137,7 +143,7 @@ class BanditAnalyzer(Analyzer):
         info = self.probe()
         if not info.available or not self._command:
             return AnalyzerOutput.without_findings(self.name, "unavailable", info.detail)
-        argv = [*self._command, "-r", str(ctx.root), "-f", "json", "-q", "--exit-zero"]
+        argv = [*self._command, "-f", "json", "-q", "--exit-zero"]
         if ctx.limits.ignore_inline_suppressions:
             argv.append("--ignore-nosec")
 
@@ -145,32 +151,57 @@ class BanditAnalyzer(Analyzer):
             ini, config = Path(config_dir) / "empty.ini", Path(config_dir) / "config.yaml"
             ini.write_bytes(_INI)
             config.write_bytes(_CONFIG)
-            res = run_tool(
-                [*argv, "-x", _EXCLUDE_NOTHING, "--ini", str(ini), "-c", str(config)],
-                cwd=Path(cwd),
-                timeout_s=ctx.limits.tool_timeout_s,
-                max_output_bytes=ctx.limits.max_tool_output_bytes,
-            )
+            argv += ["-x", _EXCLUDE_NOTHING, "--ini", str(ini), "-c", str(config), "-r"]
+
+            def paths(files: list[str]) -> list[str]:
+                return [str(ctx.root / rel) for rel in files]
+
+            def check(targets: list[str], timeout_s: float) -> RunResult:
+                return run_tool(
+                    [*argv, *targets],
+                    cwd=Path(cwd),
+                    timeout_s=timeout_s,
+                    max_output_bytes=ctx.limits.max_tool_output_bytes,
+                )
+
+            started = time.monotonic()
+            res = check([str(ctx.root)], ctx.limits.tool_timeout_s)
+            results, isolated = [res], Isolated()
+            if res.truncated and not res.timed_out and ctx.python_files:
+                isolated = isolate_problem_files(
+                    lambda files, timeout_s: check(paths(files), timeout_s),
+                    ctx.python_files,
+                    deadline=started + ctx.limits.tool_timeout_s,
+                    max_output_bytes=ctx.limits.max_tool_output_bytes,
+                    exit_codes=(0,),
+                    fits=lambda files: sum(len(path) + 3 for path in paths(files)) <= _MAX_COMMAND_CHARS,
+                )
+                results = isolated.results or [res]  # nothing could be checked: report the original problem
+            duration_ms = int((time.monotonic() - started) * 1000)
+        res = results[0]
         if res.timed_out:
             return AnalyzerOutput.without_findings(
                 self.name, "timeout", f"bandit exceeded {ctx.limits.tool_timeout_s:.0f}s",
-                version=info.version, duration_ms=res.duration_ms,
+                version=info.version, duration_ms=duration_ms,
             )
         if res.truncated:
             return AnalyzerOutput.without_findings(
                 self.name, "failed", "bandit output exceeded the size limit",
-                version=info.version, duration_ms=res.duration_ms,
+                version=info.version, duration_ms=duration_ms,
             )
         try:
-            findings, outside, parse_errors = parse_bandit_output(res.stdout, ctx.root)
-            covered = files_covered(res.stdout, ctx.root)
+            parsed = [parse_bandit_output(r.stdout, ctx.root) for r in results]
+            covered = set().union(*(files_covered(r.stdout, ctx.root) for r in results))
         except (ValueError, TypeError, AttributeError):
             tail = res.stderr.decode("utf-8", "replace")[-300:].strip()
             return AnalyzerOutput.without_findings(
                 self.name, "failed", f"could not parse bandit output (exit {res.returncode}): {tail}",
-                version=info.version, duration_ms=res.duration_ms,
+                version=info.version, duration_ms=duration_ms,
             )
-        notes = []
+        findings = [f for part, _, _ in parsed for f in part]
+        outside, parse_errors = sum(p[1] for p in parsed), sum(p[2] for p in parsed)
+        covered -= isolated.crashing | isolated.flooding
+        notes = isolated.notes(self.name)
         if outside:
             notes.append(f"{outside} result(s) outside the repository were ignored")
         if parse_errors:
@@ -180,7 +211,7 @@ class BanditAnalyzer(Analyzer):
             result=AnalyzerResult(
                 tool=self.name, status="ok", version=info.version,
                 detail="; ".join(notes) or None,
-                finding_count=len(findings), duration_ms=res.duration_ms,
+                finding_count=len(findings), duration_ms=duration_ms,
                 **coverage(ctx.python_files, covered),
             ),
         )

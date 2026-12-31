@@ -10,8 +10,9 @@ walks a folder it skips names such as ``dist`` or ``.eggs`` and anything matched
 by ``.gitignore``, which would let a repository hide code. Afterwards Ruff is
 asked which files it covers, and any difference is reported.
 
-A deeply nested file can overflow Ruff's stack and kill the whole process. The
-file list is then halved until only the files that crash it are left out.
+A deeply nested file can overflow Ruff's stack and kill the whole process, and a file
+with a huge number of findings can exceed the output limit. The file list is then halved
+until only the files that cause it are left out.
 """
 
 from __future__ import annotations
@@ -20,10 +21,10 @@ import json
 import re
 import tempfile
 import time
-from collections.abc import Callable
 from pathlib import Path
 
 from repoguardian.scanner.base import Analyzer, AnalyzerOutput, ScanContext, coverage
+from repoguardian.scanner.isolate import Isolated, isolate_problem_files
 from repoguardian.scanner.models import AnalyzerResult, Finding, ToolInfo
 from repoguardian.scanner.normalize import clip, relative_posix, severity_for_ruff
 from repoguardian.scanner.runner import PROBE_TIMEOUT_S, RunResult, ToolUnavailable, find_tool, run_tool
@@ -148,11 +149,14 @@ class RuffAnalyzer(Analyzer):
 
             started = time.monotonic()
             res = check(ctx.python_files, ctx.limits.tool_timeout_s)
-            results, left_out = [res], set()
-            if not res.timed_out and not res.truncated and res.returncode not in _RUFF_EXIT_CODES:
+            results, isolated = [res], Isolated()
+            if not res.timed_out and (res.truncated or res.returncode not in _RUFF_EXIT_CODES):
                 deadline = started + ctx.limits.tool_timeout_s
-                results, left_out = self._without_crashing_files(check, ctx.python_files, deadline)
-                results = results or [res]  # nothing could be checked: report the original crash
+                isolated = isolate_problem_files(
+                    check, ctx.python_files, deadline=deadline,
+                    max_output_bytes=ctx.limits.max_tool_output_bytes, exit_codes=_RUFF_EXIT_CODES,
+                )
+                results = isolated.results or [res]  # nothing could be checked: report the original problem
             duration_ms = int((time.monotonic() - started) * 1000)
             args_file.write_bytes("\n".join(str(ctx.root / rel) for rel in ctx.python_files).encode("utf-8"))
             listing = run_tool(
@@ -190,12 +194,11 @@ class RuffAnalyzer(Analyzer):
         covered = {relative_posix(line, ctx.root) for line in listing.stdout.decode("utf-8", "replace").split("\n")}
         # E902: Ruff could not read the file at all (for example, it is not UTF-8).
         covered -= {f.file_path for f in findings if f.rule_id == "E902"}
-        covered -= left_out
+        covered -= isolated.crashing | isolated.flooding
         notes = []
         if outside:
             notes.append(f"{outside} result(s) outside the repository were ignored")
-        if left_out:
-            notes.append(f"ruff crashed; {len(left_out)} file(s) were left out so the others could be checked")
+        notes += isolated.notes(self.name)
         return AnalyzerOutput(
             findings=findings,
             result=AnalyzerResult(
@@ -204,31 +207,3 @@ class RuffAnalyzer(Analyzer):
                 **coverage(ctx.python_files, covered),
             ),
         )
-
-    @staticmethod
-    def _without_crashing_files(
-        check: Callable[[list[str], float], RunResult], files: list[str], deadline: float
-    ) -> tuple[list[RunResult], set[str]]:
-        """Halve ``files`` until the ones that crash Ruff are isolated.
-
-        Returns the usable results and the files left out. Files not reached before the deadline are left out too.
-        """
-        results: list[RunResult] = []
-        left_out: set[str] = set()
-        if len(files) == 1:
-            return results, set(files)
-        pending = [files[len(files) // 2 :], files[: len(files) // 2]]
-        while pending:
-            part = pending.pop()
-            remaining = deadline - time.monotonic()
-            res = check(part, remaining) if remaining > 0 else None
-            if res is None or res.timed_out:
-                left_out.update(part)
-            elif res.truncated or res.returncode in _RUFF_EXIT_CODES:
-                results.append(res)
-            elif len(part) == 1:
-                left_out.update(part)
-            else:
-                half = len(part) // 2
-                pending += [part[half:], part[:half]]
-        return results, left_out

@@ -10,10 +10,8 @@ Decisions and steps that only the author can take:
 2. **Check the grades** in [evaluation/README.md](../evaluation/README.md). An AI assistant (Claude) gave them.
 3. **Check each university's rules on AI tools** (M6).
 4. **Check chapter 3 of the PDF** (SonarQube, Snyk, Semgrep, CodeQL). Its text comes from the first version; its facts were not checked again.
-5. **Change two settings on GitHub:**
-   - Settings > Pages > Source: "GitHub Actions". Without it, the Pages workflow fails.
-   - Settings > Security: switch on private vulnerability reporting, which [SECURITY.md](SECURITY.md) refers to.
-6. **Merge the branch `link-repoguardian` in AccessAgent** and push it, after this site is online. Before that, its link would be dead.
+5. **Switch on private vulnerability reporting** on GitHub (Settings > Security), which [SECURITY.md](SECURITY.md) refers to.
+6. **Merge the branch `link-repoguardian` in AccessAgent** and push it. This site is online now, so its link works.
 7. Optional: run "Build Windows exe" under Actions. The exe has never been built.
 
 ## Status after phases 3 to 6 (2026-12-23, same machine)
@@ -33,7 +31,8 @@ New problem found while taking screenshots, fixed: the Overview page printed the
 looks for this on every screen (30 checks in total).
 
 The four pages of the showcase in `site/` were checked with AccessAgent on a local server: 0 issues, 4 of 4 pages, axe-core rules and
-keyboard check, without its AI part. Automatic checks find only some accessibility problems. The site has not been published yet.
+keyboard check, without its AI part. Automatic checks find only some accessibility problems. The site was published on
+2026-12-31: https://xhamadi.github.io/repoguardian-ai/
 
 Final check on 2026-12-24, after all changes (Windows 11, Python 3.14.6, Chrome 159): Ruff clean, pytest 457 passed, 0 failed, 4 skipped
 (symbolic links), 30 of 30 browser checks, no broken links between the files. The backend tests were run in several parts side by side,
@@ -50,8 +49,19 @@ After that, [the run for commit `1155662`](https://github.com/xhamadi/repoguardi
 3.14, browser checks on Linux, Ruff and Bandit, and `pip-audit`. No test was skipped on Linux, so the symbolic link tests have now run too.
 This replaces the "Not tested: Linux, Python 3.12 and 3.13" in the older sections of this document.
 
-Found on the way, **not fixed**: one file with more than 5,000 findings pushes the findings of other files out of the list. The scan says
-that the list was cut off. See [LIMITATIONS.md](LIMITATIONS.md).
+## Many findings in one file (found 2026-12-23, fixed 2026-12-31)
+
+One file could hide the findings of others by causing very many of its own. Three separate problems, each reproduced first:
+
+- More than 5,000 findings in one file pushed other files out of the list. Now the files take turns, and the scan names the files with
+  missing findings.
+- A file that made Ruff or Bandit print more than 32 MB cost that tool's results for the whole repository. Now only this file is left out
+  and listed as not analysed. Tried with 90,000 Ruff findings and with 60,000 Bandit findings in one file, with the default limits.
+- The scan read the whole file again for every finding, so a scan with 45,000 Bandit findings did not finish within 110 seconds. Each file
+  is now read once.
+
+Checked on Windows 11 with Python 3.14.6: pytest 467 passed, 0 failed, 4 skipped; Ruff and Bandit clean on our own code.
+A flood that makes Bandit run longer than 120 seconds still costs all Bandit results. The scan then reports a timeout.
 
 ## Status after phase 1 (2026-12-23, same machine)
 

@@ -74,10 +74,10 @@ Measured on 2026-12-23 on a Windows 11 laptop with Python 3.14.6.
 
 | What | Result | Evidence |
 | --- | --- | --- |
-| Backend tests | 458 passed, 4 skipped (symbolic links need extra rights on Windows) | [TESTING](docs/TESTING.md) |
+| Backend tests | 467 passed, 4 skipped (symbolic links need extra rights on Windows) | [TESTING](docs/TESTING.md) |
 | Same tests on GitHub, Windows and Linux, Python 3.12, 3.13 and 3.14 | All passed, none skipped on Linux | [CI run](https://github.com/xhamadi/repoguardian-ai/actions/runs/51419440602) |
 | Browser checks in Chrome | 30 of 30 | [TESTING](docs/TESTING.md) |
-| Coverage, lines and branches | 92% | [TESTING](docs/TESTING.md) |
+| Coverage, lines and branches | 93% | [TESTING](docs/TESTING.md) |
 | Places tried to hide code from the scanners | 22, none worked after the fixes | [REVIEW](docs/REVIEW.md) |
 | AI diagnoses, `llama3` on 20 findings | 11 correct, 4 partly correct, 5 wrong | [evaluation](evaluation/README.md) |
 | AI fixes, same findings | 12 correct, 3 partly correct, 5 wrong | [evaluation](evaluation/README.md) |

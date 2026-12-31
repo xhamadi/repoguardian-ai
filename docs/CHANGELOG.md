@@ -14,6 +14,8 @@ Fixes from the review in [REVIEW.md](REVIEW.md):
 - GitHub downloads may be slow as long as data keeps arriving; a download that is cut off is reported.
 - AI: 10-minute default limit, installed models offered in Settings, progress shown, cloud models refused.
 - CORS allows no other origin by default. Deeply nested JSON returns 422 instead of 500.
+- A file with thousands of findings can no longer push out the findings of other files, cost the Ruff or Bandit results of the whole
+  repository, or slow a scan down for minutes.
 - A file that crashes Ruff no longer costs the Ruff results of the whole repository.
 - Python files are parsed in a separate process, so a crash of Python's parser cannot stop the application.
 - A slow start of Ruff or Bandit on a busy computer is no longer remembered as "unavailable" until the next restart.

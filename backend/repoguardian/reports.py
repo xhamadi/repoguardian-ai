@@ -46,7 +46,8 @@ def _limitations(scan: dict, proposals: list, explanations: list) -> list[str]:
         elif analyzer.get("files_missed"):
             notes.append(_missed_note(analyzer))
     if scan.get("truncated"):
-        notes.append(f"Findings were capped at {scan['config'].get('max_findings')}; more may exist.")
+        limit = scan["config"].get("max_findings")
+        notes.append(f"Findings were capped at {limit}. The analyzer table names the files that have more.")
     if proposals:
         notes.append(
             "Patch proposals have not been executed or tested. 'Approved' means a person accepted the diff, "

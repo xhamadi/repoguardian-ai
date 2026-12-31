@@ -48,7 +48,7 @@ export async function mount(root, { signal }) {
     return h("section", { class: "card stack" },
       h("div", { class: "row between" }, h("h2", {}, "Scan result"), pill(scan.status)),
       scan.error ? h("div", { class: "banner danger", role: "alert" }, icon("alert"), scan.error) : null,
-      scan.truncated ? h("div", { class: "banner warn" }, icon("alert"), "The finding limit was reached, so the list is truncated.") : null,
+      scan.truncated ? h("div", { class: "banner warn" }, icon("alert"), "The limit of findings per scan was reached. The Detail column says which files have more findings than shown.") : null,
       h("dl", { class: "kv" }, h("dt", {}, "Python files found"), h("dd", {}, fmtInt(scan.files_analyzed)), h("dt", {}, "Findings"), h("dd", {}, fmtInt(scan.finding_count)), h("dt", {}, "Duration"), h("dd", {}, fmtDuration(scan.duration_ms)), h("dt", {}, "Inline suppressions"), h("dd", {}, scan.config.ignore_inline_suppressions ? "Ignored (noqa / nosec do not hide findings)" : "Honoured")),
       missedFilesBanner(scan.analyzers),
       analyzerTable(scan.analyzers, scan.files_analyzed),
