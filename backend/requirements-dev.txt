@@ -1,4 +1,4 @@
 -r requirements.txt
 pytest>=8
-httpx2>=2                  # required by starlette.testclient
+httpx2>=2.18.4                  # required by starlette.testclient
 pytest-cov>=7              # (coverage: python -m pytest --cov=repoguardian --cov-branch)
